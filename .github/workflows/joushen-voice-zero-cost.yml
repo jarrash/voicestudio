@@ -63,5 +63,7 @@ jobs:
         run: PYTHONPATH=. python3 tests/test_joushen_voice_adaptive.py -v
       - name: M3.6 historical segment recovery and provenance gates
         run: PYTHONPATH=. python3 tests/test_joushen_voice_recovery.py -v
+      - name: M3.7 reference intake and external approval boundaries
+        run: PYTHONPATH=. python3 tests/test_joushen_voice_reference_intake.py -v
       - name: Browser acceptance using existing Chromium only
         run: node tests/joushen_studio_cdp_smoke.cjs

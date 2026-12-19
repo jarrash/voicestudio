@@ -1,0 +1,62 @@
+{
+  "campaign_version": "v5",
+  "candidate_spoken_slot_count": 26,
+  "clip_count": 5,
+  "clips": [
+    {
+      "candidate_spoken_slot_count": 5,
+      "clip_id": "D01",
+      "legacy_segment_count": 6,
+      "marker_outside_segment_count": 1,
+      "matched_marker_count": 3,
+      "reference_status": "pending_owner_approval"
+    },
+    {
+      "candidate_spoken_slot_count": 5,
+      "clip_id": "D02",
+      "legacy_segment_count": 6,
+      "marker_outside_segment_count": 0,
+      "matched_marker_count": 0,
+      "reference_status": "pending_owner_approval"
+    },
+    {
+      "candidate_spoken_slot_count": 6,
+      "clip_id": "D03",
+      "legacy_segment_count": 7,
+      "marker_outside_segment_count": 0,
+      "matched_marker_count": 2,
+      "reference_status": "pending_owner_approval"
+    },
+    {
+      "candidate_spoken_slot_count": 5,
+      "clip_id": "D04",
+      "legacy_segment_count": 7,
+      "marker_outside_segment_count": 0,
+      "matched_marker_count": 1,
+      "reference_status": "pending_owner_approval"
+    },
+    {
+      "candidate_spoken_slot_count": 5,
+      "clip_id": "D05",
+      "legacy_segment_count": 6,
+      "marker_outside_segment_count": 0,
+      "matched_marker_count": 1,
+      "reference_status": "pending_owner_approval"
+    }
+  ],
+  "comparison_status": "manual_listening_required_no_word_alignment",
+  "full_timed_asr_ready": false,
+  "generation_authorized": false,
+  "legacy_segment_count": 32,
+  "marker_outside_segment_count": 1,
+  "matched_marker_count": 7,
+  "mode": "zero_cost_local",
+  "native_review_count": 0,
+  "new_inference_calls": 0,
+  "provider_calls": 0,
+  "reference_approved_count": 0,
+  "reference_status": "draft_only",
+  "release_authorized": false,
+  "schema": "joushen.voice.reference-intake-summary.v1",
+  "source_status": "storyboard_concept_for_approval"
+}
