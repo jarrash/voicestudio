@@ -1,0 +1,101 @@
+"use strict";
+// Zero-install Chromium smoke test. Only use an already-installed browser.
+// Synthetic project/audio/QA; no private ads; no provider or external network.
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),assert=require("node:assert/strict");
+const {spawn,execFileSync}=require("node:child_process"),{createHash,randomBytes}=require("node:crypto");
+const {setTimeout:sleep}=require("node:timers/promises");
+const root=path.resolve(__dirname,".."),tmp=fs.mkdtempSync(path.join(os.tmpdir(),"joushen-cdp-"));
+const state=path.join(tmp,"state"),downloads=path.join(tmp,"downloads"),profile=path.join(tmp,"profile");
+fs.mkdirSync(state,{mode:0o700});fs.mkdirSync(downloads);fs.mkdirSync(profile);
+const origin="http://127.0.0.1:3923",token=randomBytes(32).toString("hex"),errors=[],requests=[];
+let server,chrome,ws;
+const wait=async(fn,description,limit=12000)=>{const end=Date.now()+limit;while(Date.now()<end){try{const result=await fn();if(result)return result;}catch{}await sleep(100);}throw Error("Timeout: "+description);};
+function pickChrome(){
+  for(const exe of [process.env.CHROMIUM_PATH,"google-chrome","chromium","chromium-browser"].filter(Boolean)){
+    try {execFileSync(exe,["--version"],{stdio:"ignore",timeout:4000});return exe;}catch{}
+  }
+  throw Error("No working preinstalled Chromium; installation prohibited");
+}
+function tone(){
+  const pcm=Buffer.alloc(16000);
+  for(let i=0;i<8000;i++)pcm.writeInt16LE(Math.round(8000*Math.sin(i*.1)),i*2);
+  const wav=Buffer.alloc(44);wav.write("RIFF");wav.writeUInt32LE(pcm.length+36,4);wav.write("WAVEfmt ",8);
+  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);
+  wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write("data",36);wav.writeUInt32LE(pcm.length,40);
+  return Buffer.concat([wav,pcm]);
+}
+async function main(){
+  const executable=pickChrome();
+  server=spawn("python3",["-m","joushen_voice.studio","--state-dir",state,"--port","3923"],{cwd:root,env:{...process.env,JOUSHEN_STUDIO_TOKEN:token},stdio:"ignore"});
+  await wait(async()=>{const r=await fetch(origin+"/api/bootstrap",{headers:{Authorization:"Bearer "+token}});return r.ok;},"server ready");
+  chrome=spawn(executable,["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--disable-component-update","--disable-sync","--no-first-run","--no-default-browser-check","--no-proxy-server","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
+  const port=await wait(()=>fs.existsSync(path.join(profile,"DevToolsActivePort"))&&fs.readFileSync(path.join(profile,"DevToolsActivePort"),"utf8").split("\n")[0],"Chrome DevTools ready");
+  const targets=await (await fetch("http://127.0.0.1:"+port+"/json/list")).json();
+  const target=targets.find(t=>t.type==="page");assert(target);
+  ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise((resolve,reject)=>{ws.addEventListener("open",resolve,{once:true});ws.addEventListener("error",reject,{once:true});});
+  let seq=0;const pending=new Map();
+  function cdp(method,params={}){return new Promise((resolve,reject)=>{const id=++seq;const timeout=setTimeout(()=>{pending.delete(id);reject(Error("CDP timeout "+method));},12000);pending.set(id,{resolve,reject,timeout});ws.send(JSON.stringify({id,method,params}));});}
+  ws.addEventListener("message",e=>{const m=JSON.parse(e.data);
+    if(m.id){const job=pending.get(m.id);if(job){pending.delete(m.id);clearTimeout(job.timeout);m.error?job.reject(Error(m.error.message)):job.resolve(m.result);}return;}
+    if(m.method==="Runtime.exceptionThrown")errors.push(m.params.exceptionDetails.text);
+    if(m.method==="Network.requestWillBeSent")requests.push(m.params.request.url);
+    if(m.method==="Fetch.requestPaused"){
+      const u=m.params.request.url;
+      const allow=u.startsWith(origin+"/")||u.startsWith("blob:"+origin+"/");
+      cdp(allow?"Fetch.continueRequest":"Fetch.failRequest",allow?{requestId:m.params.requestId}:{requestId:m.params.requestId,errorReason:"BlockedByClient"}).catch(e=>errors.push(e.message));
+    }
+  });
+  await cdp("Page.enable");await cdp("Runtime.enable");await cdp("Network.enable");await cdp("DOM.enable");
+  await cdp("Fetch.enable",{patterns:[{urlPattern:"*"}]});
+  await cdp("Emulation.setDeviceMetricsOverride",{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+  await cdp("Page.setDownloadBehavior",{behavior:"allow",downloadPath:downloads});
+  async function run(expression){const r=await cdp("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true,userGesture:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text);return r.result.value;}
+  const q=id=>"document.querySelector("+JSON.stringify(id)+")";
+  const click=async id=>run(q(id)+".click()");
+  const fill=async(id,value)=>run("(()=>{const e="+q(id)+";e.value="+JSON.stringify(value)+";e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  const textOf=id=>run(q(id)+".textContent");
+  const condition=(expr,desc)=>wait(()=>run(expr),desc);
+  async function file(id,fn){const doc=await cdp("DOM.getDocument");const n=await cdp("DOM.querySelector",{nodeId:doc.root.nodeId,selector:id});assert(n.nodeId);await cdp("DOM.setFileInputFiles",{nodeId:n.nodeId,files:[fn]});}
+  await cdp("Page.navigate",{url:origin+"/"});
+  await condition("!!document.querySelector('#unlock-form')","unlock screen");
+  await fill("#token",token);await click("#unlock-form button[type=submit]");
+  await condition("!document.querySelector('#studio').hidden","unlocked");
+  assert.equal(await textOf("#metric-confidence"),"81.4%");
+  await fill("#script-input","دراس");await click("#preview");
+  await condition("!!document.querySelector('#suggestions .suggestion')","lexicon preview");
+  await click("#save");await condition("!document.querySelector('#toast').hidden","saved");
+  await click("#lang");assert.equal(await run("document.documentElement.dir"),"ltr");
+  assert.equal(await run(q("#script-input")+".value"),"دراس");
+  const wav=tone(),digest=createHash("sha256").update(wav).digest("hex"),wavPath=path.join(tmp,"test.wav");
+  fs.writeFileSync(wavPath,wav);
+  const qaPath=path.join(tmp,"test.json");
+  fs.writeFileSync(qaPath,JSON.stringify({schema:"joushen.voice.private-qa.v1",campaign_version:"v5",mode:"zero_cost_local",threshold:0.5,reference_script:"not_supplied",human_review:"pending",auto_repair_applied:false,model_bin_sha256:"a".repeat(64),clips:Array.from({length:5},(_,i)=>({clip_id:"D0"+(i+1),source_sha256:digest,review_all_dialogue:true,issues:[{word:"synthetic",start_s:.2,end_s:.3,confidence:.2,status:"needs_native_review",reason:"low_asr_confidence",confirmed_error:false}]}))}));
+  await file("#media-file",wavPath);await file("#qa-file",qaPath);
+  await condition("!!document.querySelector('#marker-list button:not([disabled])')","media hash and marker");
+  await click("#marker-list button");assert(Math.abs(await run(q("#media-player")+".currentTime")-.2)<.1);
+  await click("#play");await condition("!document.querySelector('#media-player').paused","audio playback");
+  await click("#play");
+  await click("#nav [data-view=quality]");assert.equal(await run("document.querySelectorAll('.quality-row').length"),5);
+  await click("#nav [data-view=compare]");
+  for(const k of ["a","b"]){await file("#sample-"+k,wavPath);await fill("#rating-"+k+"-naturalness","4");}
+  await condition("!document.querySelector('#export-ratings').disabled","A/B hashes ready");
+  await click("#export-ratings");
+  const ratings=await wait(()=>{const f=path.join(downloads,"voice-ab-draft.json");return fs.existsSync(f)&&JSON.parse(fs.readFileSync(f,"utf8"));},"A/B export");
+  assert.equal(ratings.sample_sha256.a,digest);assert.equal(ratings.complete,false);
+  await click("#nav [data-view=models]");assert.equal(await run("document.querySelectorAll('.model-row').length"),5);
+  await click("#nav [data-view=integrations]");await click("#export-handoff");
+  const handoff=await wait(()=>{const f=path.join(downloads,"voice-handoff-draft.json");return fs.existsSync(f)&&JSON.parse(fs.readFileSync(f,"utf8"));},"handoff export");
+  assert.equal(handoff.schema,"joushen.voice.handoff.v2");assert.equal(handoff.release_authorized,false);
+  await click("#nav [data-view=editor]");await click("#lang");
+  assert.equal(await run("document.documentElement.dir"),"rtl");
+  const screenshot=await cdp("Page.captureScreenshot",{format:"png"});assert(screenshot.data.length>1000);
+  await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:false});
+  assert(await run("document.documentElement.scrollWidth<=innerWidth"),"mobile overflow");
+  await click("#add-project");await fill("#new-title","Synthetic test");await click("#new-form button[type=submit]");
+  await condition("document.querySelector('#project-title').textContent==='Synthetic test'","new project");
+  assert.equal(await textOf("#metric-confidence"),"—");
+  await click("#lock");await condition("!document.querySelector('#unlock').hidden","lock");
+  assert.deepEqual(errors,[]);assert(requests.every(u=>u.startsWith(origin+"/")||u.startsWith("blob:"+origin+"/")), "unexpected renderer request");
+  console.log("CDP browser PASS: actual rendering RTL/LTR, local playback, hash/seek, A/B and handoff export, mobile width, new project, lock.");
+}
+main().catch(err=>{console.error(err.message);process.exitCode=1;}).finally(async()=>{if(ws)ws.close();if(chrome)chrome.kill();if(server)server.kill();await sleep(500);try{fs.rmSync(tmp,{recursive:true,force:true});}catch{}});

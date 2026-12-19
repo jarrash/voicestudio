@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from joushen_voice.studio import StudioApplication
+from joushen_voice.studio import StudioApplication, load_brand_logo
 from joushen_voice.studio_store import StudioStore
 from joushen_voice.zero_cost import PolicyError
 
@@ -87,6 +87,37 @@ class StudioTests(unittest.TestCase):
         self.assertFalse(data["replacement_applied"])
         self.assertFalse(data["generation_authorized"])
         self.assertEqual(self.json_call("/api/lexicon/preview",{"text":"a","provider":"external"})[0],"400 Bad Request")
+
+    def test_private_brand_png_auth_and_bounds(self):
+        import base64
+        logo=self.root/"logo.png"
+        logo.write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7s0AAAAASUVORK5CYII="))
+        self.app=StudioApplication(self.store,"x"*32,3923,load_brand_logo(logo))
+        self.assertTrue(self.json_call()[1]["brand"]["private_png_available"])
+        self.assertEqual(self.call("/api/brand-logo",HTTP_AUTHORIZATION="")[0],"403 Forbidden")
+        status,headers,data=self.call("/api/brand-logo")
+        self.assertEqual(status,"200 OK");self.assertEqual(headers["Content-Type"],"image/png")
+        self.assertEqual(data,logo.read_bytes())
+        logo.write_bytes(b"<svg/>")
+        with self.assertRaises(PolicyError):load_brand_logo(logo)
+    def test_desktop_proof_is_challenge_bound(self):
+        import hmac
+        challenge="a"*64
+        status,p=self.json_call("/api/desktop-proof",HTTP_AUTHORIZATION="",HTTP_X_JOUSHEN_CHALLENGE=challenge)
+        self.assertEqual(status,"200 OK")
+        self.assertEqual(p["proof"],hmac.digest(b"x"*32,("joushen-desktop-v1:3923:"+challenge).encode(),"sha256").hex())
+        self.assertNotIn("token",p)
+        self.assertEqual(self.json_call("/api/desktop-proof",HTTP_AUTHORIZATION="")[0],"403 Forbidden")
+        self.assertEqual(self.json_call("/api/desktop-proof",HTTP_X_JOUSHEN_CHALLENGE=challenge,HTTP_ORIGIN="https://bad.invalid")[0],"403 Forbidden")
+    def test_handoff_saved_revision_only(self):
+        project=self.store.list_projects()[0]
+        status,p=self.json_call("/api/handoff",{"id":project["id"],"revision":project["revision"]})
+        self.assertEqual(status,"200 OK")
+        self.assertEqual(p["schema"],"joushen.voice.handoff.v2")
+        self.assertFalse(p["release_authorized"])
+        self.assertNotIn("script",p)
+        self.assertEqual(self.json_call("/api/handoff",{"id":project["id"],"revision":999})[0],"400 Bad Request")
+        self.assertEqual(self.json_call("/api/handoff",{"id":project["id"],"revision":True})[0],"400 Bad Request")
 
     def test_input_limits(self):
         self.assertEqual(self.call("/api/projects/create",{},CONTENT_LENGTH="120001")[0],"400 Bad Request")

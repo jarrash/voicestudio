@@ -43,3 +43,13 @@ jobs:
         run: PYTHONPATH=. python3 tests/test_joushen_voice_studio.py -v
       - name: Studio JavaScript syntax
         run: node --check electron/joushen-studio/studio.js
+      - name: Saudi campaign acceptance and handoff contract tests
+        run: PYTHONPATH=. python3 tests/test_joushen_voice_acceptance.py -v
+      - name: Electron secure launch and loopback identity tests
+        run: node --test tests/test_joushen_desktop_policy.cjs
+      - name: M3.1 desktop and CDP syntax
+        run: |
+          node --check electron/joushen-studio/desktop.cjs
+          node --check tests/joushen_studio_cdp_smoke.cjs
+      - name: Browser acceptance using existing Chromium only
+        run: node tests/joushen_studio_cdp_smoke.cjs

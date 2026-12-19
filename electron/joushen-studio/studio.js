@@ -4,6 +4,7 @@ const staticEn = {"unlockTitle": "Open local studio", "unlockNote": "Your access
 const $ = id => document.getElementById(id);
 const pair = (ar,en) => language === "ar" ? ar : en;
 let language = "ar", token = "", data = null, current = null, dirty = false, busy = false, view = "editor";
+let brandUrl=null;
 let suggestions = null, qa = null, mediaUrl = null, mediaHash = null, wave = null, mediaVersion = 0, mediaFilename = '';
 const sampleUrls = {}, sampleHashes = {}, ratings = {a:{},b:{}};
 const dimensions = [["naturalness","طبيعية الصوت","Naturalness"],["intelligibility","وضوح الكلام","Intelligibility"],["saudi_fit","ملاءمة اللهجة","Saudi fit"],["brand_fidelity","دقة العلامة","Brand fidelity"]];
@@ -28,12 +29,23 @@ function toggleLanguage(){language=language==="ar"?"en":"ar";applyLanguage();}
 $("lang").onclick=$("unlock-lang").onclick=toggleLanguage;
 $("unlock-form").onsubmit=async e=>{
   e.preventDefault(); if(busy)return; busy=true; token=$("token").value; $("unlock-error").textContent="";
-  try{data=await api("/api/bootstrap"); $("token").value=""; $("unlock").hidden=true;$("studio").hidden=false;selectProject(data.projects[0]);}
+  try{data=await api("/api/bootstrap"); $("token").value=""; $("unlock").hidden=true;$("studio").hidden=false;selectProject(data.projects[0]);loadBrandLogo();}
   catch{token="";$("token").value="";$("unlock-error").textContent=pair("تعذر فتح الاستوديو.","Unable to unlock studio.");}
   finally{busy=false;}
 };
+async function loadBrandLogo(){
+  if(!data?.brand?.private_png_available)return;
+  try{
+    const r=await fetch("/api/brand-logo",{headers:{Authorization:"Bearer "+token},cache:"no-store",credentials:"omit",redirect:"error"});
+    if(!r.ok||r.headers.get("Content-Type")!=="image/png")return;
+    const img=$("private-brand-logo"),url=URL.createObjectURL(await r.blob());brandUrl=url;
+    img.onload=()=>{if(brandUrl===url){img.hidden=false;$("brand-wordmark").hidden=true;}};
+    img.onerror=()=>{URL.revokeObjectURL(url);if(brandUrl===url)brandUrl=null;};
+    img.src=url;
+  }catch{/* optional local identity: keep original wordmark */}
+}
 function allowDiscard(){return !dirty||window.confirm(pair("تجاهل التغييرات غير المحفوظة؟","Discard unsaved changes?"));}
-$("lock").onclick=()=>{if(allowDiscard()){token="";clearMedia();for(const k of ["a","b"])if(sampleUrls[k])URL.revokeObjectURL(sampleUrls[k]);location.reload();}};
+$("lock").onclick=()=>{if(allowDiscard()){token="";if(brandUrl)URL.revokeObjectURL(brandUrl);clearMedia();for(const k of ["a","b"])if(sampleUrls[k])URL.revokeObjectURL(sampleUrls[k]);location.reload();}};
 function clearMedia(){mediaVersion++;media.pause();media.removeAttribute("src");media.load();media.hidden=true;if(mediaUrl)URL.revokeObjectURL(mediaUrl);mediaUrl=null;mediaHash=null;wave=null;mediaFilename="";$("media-file").value="";$("media-name").textContent=pair(staticAr.noMedia,staticEn.noMedia);$("seek").disabled=$("play").disabled=true;drawWave();}
 function clearSamples(){for(const k of ["a","b"]){const audio=$("audio-"+k);audio.pause();audio.removeAttribute("src");audio.load();audio.hidden=true;$("sample-"+k).value="";if(sampleUrls[k])URL.revokeObjectURL(sampleUrls[k]);delete sampleUrls[k];delete sampleHashes[k];ratings[k]={};}}
 function selectProject(p){clearMedia();clearSamples();qa=null;$("qa-file").value="";$("clip-select").value="D01";current=p;dirty=false;suggestions=null;$("title-input").value=p.title;$("script-input").value=p.script;$("integration").value=p.integration;renderProjectList();renderHeader();renderSuggestions();renderQuality();renderModels();renderRatings();renderTimeline();updateChars();}
@@ -80,5 +92,5 @@ function renderRatings(){for(const k of ["a","b"]){const root=$("ratings-"+k);ro
 for(const k of ["a","b"]){const audio=$("audio-"+k);$("sample-"+k).onchange=e=>{const f=e.target.files[0];if(!validMedia(f)||(!f.type.startsWith("audio/")&&!/\.(wav|mp3|m4a|ogg|flac)$/i.test(f.name))){error();return;}audio.pause();if(sampleUrls[k])URL.revokeObjectURL(sampleUrls[k]);sampleUrls[k]=URL.createObjectURL(f);audio.src=sampleUrls[k];audio.hidden=false;ratings[k]={};delete sampleHashes[k];renderRatings();const selected=sampleUrls[k];f.arrayBuffer().then(b=>crypto.subtle.digest("SHA-256",b)).then(d=>{if(sampleUrls[k]===selected)sampleHashes[k]=Array.from(new Uint8Array(d),b=>b.toString(16).padStart(2,"0")).join("");updateExportReadiness();}).catch(()=>{if(sampleUrls[k]===selected)delete sampleHashes[k];updateExportReadiness();});};audio.onplay=()=>{media.pause();$("audio-"+(k==="a"?"b":"a")).pause();};}
 function download(filename,payload){const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}));const a=el("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 $("export-ratings").onclick=()=>{if(!sampleHashes.a||!sampleHashes.b||!Object.keys(ratings.a).length||!Object.keys(ratings.b).length){message("اختر عيّنتين وأدخل تقييمًا لكل منهما.","Choose two samples and rate each.");return;}download("voice-ab-draft.json",{schema:"joushen.voice.ab-draft.v1",project_id:current.id,sample_sha256:sampleHashes,ratings,complete:dimensions.every(([id])=>ratings.a[id]&&ratings.b[id]),review:"single_operator_draft",generation_authorized:false,release_authorized:false});};
-$("export-handoff").onclick=()=>{if(dirty){message("احفظ المشروع قبل التصدير.","Save the project before exporting.");return;}download("voice-handoff-draft.json",{schema:"joushen.voice.handoff.v1",project:current.title,state:current.state,destination:current.integration,public_qa:aggregate(),draft:true,generation_authorized:false,release_authorized:false});};
+$("export-handoff").onclick=async()=>{if(dirty||current.integration==="none"){message("احفظ المشروع وحدد الوجهة قبل التصدير.","Save the project and select a destination first.");return;}const id=current.id,revision=current.revision;try{const result=await api("/api/handoff",{id,revision});if(current.id===id&&current.revision===revision&&!dirty)download("voice-handoff-draft.json",result);}catch{error();}};
 applyLanguage();
