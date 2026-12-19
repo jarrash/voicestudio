@@ -57,5 +57,7 @@ jobs:
           PYTHONPATH=. python3 tests/test_joushen_voice_repair.py -v
       - name: M3.3 direction evidence, revisions and original stem intake
         run: PYTHONPATH=. python3 tests/test_joushen_voice_direction.py -v
+      - name: M3.4 offline execution, resource admission and crash-safe resume
+        run: PYTHONPATH=. python3 tests/test_joushen_voice_execution.py -v
       - name: Browser acceptance using existing Chromium only
         run: node tests/joushen_studio_cdp_smoke.cjs

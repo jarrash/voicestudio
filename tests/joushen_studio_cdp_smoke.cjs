@@ -101,6 +101,15 @@ async function main(){
   await click("#direction-handoff");
   const directionHandoff=await wait(()=>{const f=path.join(downloads,"voice-direction-handoff.json");return fs.existsSync(f)&&JSON.parse(fs.readFileSync(f,"utf8"));},"direction handoff");
   assert.equal(directionHandoff.clips,undefined);assert.equal(directionHandoff.reference_draft_count,5);assert.equal(directionHandoff.release_authorized,false);
+  // M3.4: imported snapshot only (not a simulated live worker or release gate).
+  const execPath=path.join(tmp,"execution.json");
+  const execution={schema:"joushen.voice.execution-summary.v1",mode:"zero_cost_local",profile:{device:"cpu",compute_type:"int8",threads:1,workers:1,beam_size:1,language:"ar",vad_filter:false,word_timestamps:true,condition_on_previous_text:false},
+    completed_count:1,clip_count:5,full_timed_asr_ready:false,provider_calls:0,reference_status:"not_supplied",native_review_status:"pending",generation_authorized:false,release_authorized:false,
+    clips:Array.from({length:5},(_,i)=>({clip_id:"D0"+(i+1),status:i===0?"completed":i===1?"failed":"pending",attempts:i<2?1:0,reason:i===1?"worker_exit":"none",elapsed_ms:i<2?500:0,sampled_peak_rss_bytes:i<2?1048576:0,last_stage:i===0?"write":i===1?"inference":"not_started",last_exit_code:i===0?0:i===1?-9:null,observed_word_count:i===0?1:null,low_confidence_word_count:i===0?0:null}))};
+  fs.writeFileSync(execPath,JSON.stringify(execution));await file("#execution-file",execPath);
+  await condition("document.querySelectorAll('#execution-rows .execution-row').length===5","M3.4 imported queue rows");
+  assert((await textOf("#execution-status")).includes("Full timed file unavailable"));
+  assert((await textOf("#execution-rows")).includes("exit -9"));
   const timedPath=path.join(tmp,"timed.json");
   fs.writeFileSync(timedPath,JSON.stringify({schema:"joushen.voice.timed-asr.v1",campaign_version:"v5",mode:"zero_cost_local",provider_calls:0,model_bin_sha256:"a".repeat(64),clips:Array.from({length:5},(_,i)=>({clip_id:"D0"+(i+1),media_sha256:i===0?digest:"f".repeat(64),words:[{word:"synthetic",start_s:.2,end_s:.3,confidence:.4}]}))}));
   await file("#timed-file",timedPath);
@@ -136,7 +145,7 @@ async function main(){
   await click("#nav [data-view=direction]");assert(await run("document.documentElement.scrollWidth<=innerWidth"),"direction mobile overflow");
   await click("#add-project");await fill("#new-title","Synthetic test");await click("#new-form button[type=submit]");
   await condition("document.querySelector('#project-title').textContent==='Synthetic test'","new project");
-  assert.equal(await textOf("#metric-confidence"),"—");await click("#nav [data-view=direction]");await condition("!!document.querySelector('#dir-P01-reference_draft')","generic direction scope");assert(await run("document.querySelector('#native-review').hidden"));await click("#nav [data-view=quality]");assert.equal(await run("document.querySelectorAll('.repair-row').length"),0);assert(await run("document.querySelector('#repair-pilot').hidden"));
+  assert.equal(await textOf("#metric-confidence"),"—");await click("#nav [data-view=direction]");await condition("!!document.querySelector('#dir-P01-reference_draft')","generic direction scope");assert(await run("document.querySelector('#native-review').hidden"));assert(await run("document.querySelector('#execution-panel').hidden&&document.querySelectorAll('#execution-rows .execution-row').length===0"));await click("#nav [data-view=quality]");assert.equal(await run("document.querySelectorAll('.repair-row').length"),0);assert(await run("document.querySelector('#repair-pilot').hidden"));
   await click("#lock");await condition("!document.querySelector('#unlock').hidden","lock");
   assert.deepEqual(errors,[]);
   // Chromium native media controls emit Image events for embedded SVG UI icons.

@@ -1,6 +1,6 @@
 "use strict";
 const ORIGIN = "http://127.0.0.1:3923";
-const PATHS = new Set(["/","/studio.css","/studio.js","/api/bootstrap","/api/projects/create","/api/projects/update","/api/lexicon/preview","/api/handoff","/api/brand-logo","/api/direction/load","/api/direction/save","/api/direction/handoff","/api/direction/reference","/api/direction/timed","/api/direction/review/template","/api/direction/review/check"]);
+const PATHS = new Set(["/","/studio.css","/studio.js","/api/bootstrap","/api/projects/create","/api/projects/update","/api/lexicon/preview","/api/handoff","/api/brand-logo","/api/direction/load","/api/direction/save","/api/direction/handoff","/api/direction/reference","/api/direction/timed","/api/direction/execution","/api/direction/review/template","/api/direction/review/check"]);
 function validOrigin(value) {
   try {const u=new URL(value);return u.origin===value&&u.protocol==="http:"&&u.hostname==="127.0.0.1"&&Number(u.port)>=1024&&Number(u.port)<=65535;}catch{return false;}
 }
