@@ -38,7 +38,9 @@ python -m joushen_voice.benchmark \
   --model-dir /path/to/existing/ct2-model \
   --media-dir /path/to/private-campaign \
   --output /path/outside/repository/new-report.json
-python -m unittest discover -s tests -p 'test_joushen_voice*.py' -v
+# From the repo root (POSIX shell):
+PYTHONPATH=. python tests/test_joushen_voice.py -v
+PYTHONPATH=. python tests/test_joushen_voice_evidence.py -v
 ```
 
 Local dependency versions observed: faster-whisper 1.2.1, CTranslate2 4.9.4, NumPy 2.3.5; CPU execution, no GPU provisioning. Do not reuse an unidentified model for commercial work or download alternatives in zero-cost mode. No paid calls, uploads to speech providers, credit spending or generation occurred. Routine compute and storage overhead are separate from provider fees.
@@ -50,7 +52,7 @@ Local dependency versions observed: faster-whisper 1.2.1, CTranslate2 4.9.4, Num
 | M0 technical baseline | Completed, licence/commercial clearance open |
 | M1 real five-file ASR and audio probing | Completed; native dialect and approved-script acceptance open |
 | M2 isolated local runner | Implemented and exercised; 20 targeted policy/unit/evidence tests passed |
-| Mandatory CI | Dedicated workflow configured for isolated branch/PR. Initial remote run #50520098987 failed before any job started; corrected workflow environment context and revalidation required. Enforcement unverified |
+| Mandatory CI | Dedicated workflow configured for isolated branch/PR. Initial remote run #50520098987 failed before any job started; corrected workflow environment context. Run #50520192828 then started successfully but Python unittest discovery imported unrelated upstream `tests/probe` without NumPy; all 19 scoped cases passed, but job failed. Direct execution of the two intended files removes unrelated discovery with no dependency downloads. Revalidation required; enforcement unverified |
 | G0 merge / commercial/public release | **BLOCKED**: independent reviewer, human native evaluation, exact licences, full required engineering/security CI and branch rules still needed |
 
 Rollback: discard the isolated branch; no main or upstream product code modified. For local execution stop the process and retain/delete the private evidence under the owner's campaign retention policy. No migration.

@@ -30,6 +30,6 @@ jobs:
       - name: Compile isolated benchmark tooling
         run: python3 -m compileall -q joushen_voice
       - name: Positive and negative policy tests (synthetic fixtures only)
-        run: python3 -m unittest discover -s tests -p test_joushen_voice.py -v
+        run: PYTHONPATH=. python3 tests/test_joushen_voice.py -v
       - name: Validate acceptance evidence schema and gates
-        run: python3 -m unittest discover -s tests -p test_joushen_voice_evidence.py -v
+        run: PYTHONPATH=. python3 tests/test_joushen_voice_evidence.py -v
