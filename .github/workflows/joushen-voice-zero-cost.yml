@@ -59,5 +59,7 @@ jobs:
         run: PYTHONPATH=. python3 tests/test_joushen_voice_direction.py -v
       - name: M3.4 offline execution, resource admission and crash-safe resume
         run: PYTHONPATH=. python3 tests/test_joushen_voice_execution.py -v
+      - name: M3.5 adaptive window timing and native source bundle
+        run: PYTHONPATH=. python3 tests/test_joushen_voice_adaptive.py -v
       - name: Browser acceptance using existing Chromium only
         run: node tests/joushen_studio_cdp_smoke.cjs

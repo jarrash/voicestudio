@@ -139,7 +139,7 @@ function renderExecution(){
   const root=$("execution-rows");root.replaceChildren();
   if(!executionReport)return;
   const report=executionReport;
-  $("execution-status").textContent=report.completed_count+"/5 · "+(report.full_timed_asr_ready?pair("ملف التوقيت مكتمل حسب التقرير","Timed file ready per report"):pair("ملف التوقيت الكامل غير متاح","Full timed file unavailable"))+" · "+pair("لقطة مستوردة غير موثقة؛ ذاكرة العامل المرصودة فقط.","Imported unverified snapshot; sampled worker RSS only.");
+  $("execution-status").textContent=(report.profile.strategy?pair("تجريبي: نوافذ قصيرة · ","Experimental: short windows · "):pair("الملف الأساسي · ","Baseline · "))+report.completed_count+"/5 · "+(report.full_timed_asr_ready?pair("ملف التوقيت مكتمل حسب التقرير","Timed file ready per report"):pair("ملف التوقيت الكامل غير متاح","Full timed file unavailable"))+" · "+pair("لقطة مستوردة غير موثقة؛ ذاكرة العامل المرصودة فقط.","Imported unverified snapshot; sampled worker RSS only.");
   for(const r of report.clips){
     const row=el("div",undefined,"execution-row"),state=executionStates[r.status],reason=executionReasons[r.reason];
     row.append(el("strong",r.clip_id),el("span",pair(...state)),el("span",pair("محاولة ","Attempt ")+r.attempts),

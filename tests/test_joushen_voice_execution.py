@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from joushen_voice.acceptance import canonical_digest
 from joushen_voice.benchmark import sha_file
-from joushen_voice.execution import (MIB,RESERVE,MAX_ATTEMPTS,PROFILE,atomic_json,campaign_binding,execute,job_lock,global_lock,
+from joushen_voice.execution import (MIB,RESERVE,MAX_ATTEMPTS,PROFILE,ADAPTIVE_PROFILE,atomic_json,campaign_binding,execute,job_lock,global_lock,
     load_json,model_binding,new_state,probe,process_clip,resource_budget,run_worker,summary,validate_state,validate_summary,
     worker_env)
 from joushen_voice.studio import StudioApplication
@@ -38,9 +38,10 @@ class ExecutionTests(unittest.TestCase):
             p.start();self.addCleanup(p.stop)
         self.binding=campaign_binding(self.media,self.qa,self.model)[2]
 
-    def fake_success(self,root,fd,path,model,expected,components,budget,runtime_digest):
+    def fake_success(self,root,fd,path,model,expected,components,budget,runtime_digest,profile_name="baseline"):
         result={"clip_id":expected["clip_id"],"media_sha256":expected["media_sha256"],"duration_s":1.,
                 "words":[{"word":"اختبار","start_s":.1,"end_s":.2,"confidence":.4}]}
+        if profile_name=="adaptive":result["adaptive_metrics"]={"planned_windows":1,"processed_windows":1,"short_encoder_calls":1,"context_excluded_count":0}
         return result,"none",500,64*MIB,"write",0
 
     def run_queue(self,*,status_only=False):
@@ -158,6 +159,42 @@ class ExecutionTests(unittest.TestCase):
             e=worker_env()
         self.assertNotIn("OPENAI_API_KEY",e);self.assertNotIn("HF_TOKEN",e);self.assertNotIn("HTTP_PROXY",e)
         self.assertEqual(e["HF_HUB_OFFLINE"],"1");self.assertEqual(e["OMP_NUM_THREADS"],"1")
+
+    def test_adaptive_pilot_resume_and_profile_binding(self):
+        from joushen_voice.adaptive import SUPPORTED
+        with self.assertRaises(PolicyError):
+            execute(self.job,self.media,self.qa,self.model,profile_name="adaptive",max_clips=1)
+        with patch("joushen_voice.execution.runtime_versions",return_value=SUPPORTED), \
+             patch("joushen_voice.execution.memory_available",return_value={"available_bytes":4*1024*MIB}), \
+             patch("joushen_voice.execution.run_worker",side_effect=self.fake_success) as worker:
+            report=execute(self.job,self.media,self.qa,self.model,profile_name="adaptive",max_clips=1)
+            self.assertEqual(worker.call_count,1);self.assertEqual(report["completed_count"],1)
+            self.assertEqual(report["profile"],ADAPTIVE_PROFILE)
+            self.assertFalse(report["full_timed_asr_ready"])
+            self.assertFalse((self.job/"timed-asr.json").exists())
+            with self.assertRaises(PolicyError):self.run_queue()
+            final=execute(self.job,self.media,self.qa,self.model,profile_name="adaptive",max_clips=5)
+            self.assertEqual(worker.call_count,5);self.assertTrue(final["full_timed_asr_ready"])
+            receipt=load_json(self.job/"timed-asr-provenance.json")
+            self.assertEqual(receipt["timed_asr_canonical_sha256"],canonical_digest(load_json(self.job/"timed-asr.json")))
+            self.assertEqual(len(receipt["clip_windows"]),5);self.assertEqual(receipt["profile"],ADAPTIVE_PROFILE)
+            self.assertEqual(receipt["clip_windows"][0]["processed_windows"],1)
+            (self.job/"timed-asr-provenance.json").unlink()
+            status=execute(self.job,self.media,self.qa,self.model,profile_name="adaptive",status_only=True)
+            self.assertFalse(status["full_timed_asr_ready"])
+            self.assertTrue(execute(self.job,self.media,self.qa,self.model,profile_name="adaptive")["full_timed_asr_ready"])
+            self.assertEqual(worker.call_count,5)
+
+    def test_adaptive_probe_recommends_only_matching_model_and_runtime(self):
+        from joushen_voice.adaptive import SUPPORTED
+        telemetry={"available_bytes":4*1024*MIB,"cgroup_v2_observed":False,"cpu_affinity_count":1}
+        with patch("joushen_voice.execution.memory_available",return_value=telemetry):
+            self.assertIsNone(probe([self.model],self.qa["model_bin_sha256"],"adaptive")["recommended_slot"])
+            with patch("joushen_voice.execution.runtime_versions",return_value=SUPPORTED):
+                self.assertIsNone(probe([self.model],None,"adaptive")["recommended_slot"])
+                r=probe([self.root/"missing",self.model],self.qa["model_bin_sha256"],"adaptive")
+                self.assertEqual(r["recommended_slot"],2);self.assertEqual(r["profile"],ADAPTIVE_PROFILE)
+                self.assertIsNone(probe([self.model],"a"*64,"adaptive")["recommended_slot"])
 
     def test_actual_supervisor_timeout_and_signal(self):
         real_popen=subprocess.Popen

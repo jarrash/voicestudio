@@ -1,0 +1,92 @@
+{
+  "clip_count": 5,
+  "clips": [
+    {
+      "attempts": 1,
+      "clip_id": "D01",
+      "elapsed_ms": 14377,
+      "last_exit_code": 2,
+      "last_stage": "validate",
+      "low_confidence_word_count": null,
+      "observed_word_count": null,
+      "reason": "worker_exit",
+      "sampled_peak_rss_bytes": 596672512,
+      "status": "failed"
+    },
+    {
+      "attempts": 0,
+      "clip_id": "D02",
+      "elapsed_ms": 0,
+      "last_exit_code": null,
+      "last_stage": "not_started",
+      "low_confidence_word_count": null,
+      "observed_word_count": null,
+      "reason": "none",
+      "sampled_peak_rss_bytes": 0,
+      "status": "pending"
+    },
+    {
+      "attempts": 0,
+      "clip_id": "D03",
+      "elapsed_ms": 0,
+      "last_exit_code": null,
+      "last_stage": "not_started",
+      "low_confidence_word_count": null,
+      "observed_word_count": null,
+      "reason": "none",
+      "sampled_peak_rss_bytes": 0,
+      "status": "pending"
+    },
+    {
+      "attempts": 0,
+      "clip_id": "D04",
+      "elapsed_ms": 0,
+      "last_exit_code": null,
+      "last_stage": "not_started",
+      "low_confidence_word_count": null,
+      "observed_word_count": null,
+      "reason": "none",
+      "sampled_peak_rss_bytes": 0,
+      "status": "pending"
+    },
+    {
+      "attempts": 0,
+      "clip_id": "D05",
+      "elapsed_ms": 0,
+      "last_exit_code": null,
+      "last_stage": "not_started",
+      "low_confidence_word_count": null,
+      "observed_word_count": null,
+      "reason": "none",
+      "sampled_peak_rss_bytes": 0,
+      "status": "pending"
+    }
+  ],
+  "completed_count": 0,
+  "full_timed_asr_ready": false,
+  "generation_authorized": false,
+  "mode": "zero_cost_local",
+  "native_review_status": "pending",
+  "profile": {
+    "beam_size": 1,
+    "best_of": 1,
+    "compute_type": "int8",
+    "condition_on_previous_text": false,
+    "context_seconds": 0.5,
+    "core_seconds": 4,
+    "device": "cpu",
+    "encoder_frames": 500,
+    "language": "ar",
+    "max_new_tokens": 96,
+    "strategy": "experimental_short_encoder_v1",
+    "temperature": 0.0,
+    "threads": 1,
+    "vad_filter": false,
+    "word_timestamps": true,
+    "workers": 1
+  },
+  "provider_calls": 0,
+  "reference_status": "not_supplied",
+  "release_authorized": false,
+  "schema": "joushen.voice.execution-summary.v1"
+}

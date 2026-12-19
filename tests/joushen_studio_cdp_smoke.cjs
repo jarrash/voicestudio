@@ -110,6 +110,11 @@ async function main(){
   await condition("document.querySelectorAll('#execution-rows .execution-row').length===5","M3.4 imported queue rows");
   assert((await textOf("#execution-status")).includes("Full timed file unavailable"));
   assert((await textOf("#execution-rows")).includes("exit -9"));
+  const adaptivePath=path.join(tmp,"adaptive.json");
+  const adaptiveProfile={...execution.profile,strategy:"experimental_short_encoder_v1",core_seconds:4,context_seconds:0.5,encoder_frames:500,temperature:0.0,max_new_tokens:96,best_of:1};
+  fs.writeFileSync(adaptivePath,JSON.stringify({...execution,profile:adaptiveProfile}));
+  await file("#execution-file",adaptivePath);
+  await condition("document.querySelector('#execution-status').textContent.includes('Experimental: short windows')","M3.5 adaptive snapshot distinguished");
   const timedPath=path.join(tmp,"timed.json");
   fs.writeFileSync(timedPath,JSON.stringify({schema:"joushen.voice.timed-asr.v1",campaign_version:"v5",mode:"zero_cost_local",provider_calls:0,model_bin_sha256:"a".repeat(64),clips:Array.from({length:5},(_,i)=>({clip_id:"D0"+(i+1),media_sha256:i===0?digest:"f".repeat(64),words:[{word:"synthetic",start_s:.2,end_s:.3,confidence:.4}]}))}));
   await file("#timed-file",timedPath);
