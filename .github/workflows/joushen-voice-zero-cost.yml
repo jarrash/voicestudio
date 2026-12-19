@@ -1,0 +1,31 @@
+name: JEOS Voice Zero-Cost
+on:
+  push:
+    branches: [joushen/m0-m2-zero-cost]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: JEOS voice zero-cost verify
+    if: github.repository == 'jarrash/voicestudio'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      OMNIVOICE_ANALYTICS_DISABLED: '1'
+      HF_HUB_CACHE: ${{ runner.temp }}/empty-hf-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile isolated benchmark tooling
+        run: python3 -m compileall -q joushen_voice
+      - name: Positive and negative policy tests (synthetic fixtures only)
+        run: python3 -m unittest discover -s tests -p test_joushen_voice.py -v
+      - name: Validate acceptance evidence schema and gates
+        run: python3 -m unittest discover -s tests -p test_joushen_voice_evidence.py -v
