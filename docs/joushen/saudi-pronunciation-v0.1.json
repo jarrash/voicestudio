@@ -1,0 +1,23 @@
+{
+  "schema": "joushen.voice.pronunciation.v1",
+  "locale": "ar-SA",
+  "style": "conversational white Saudi Arabic; natural pauses, no forced regional caricature",
+  "status": "draft_pending_native_review",
+  "entries": [
+    {"written": "دِراس", "spoken_hint": "دِراس", "category": "brand", "approved": false},
+    {"written": "جوشن", "spoken_hint": "جوشن", "category": "brand", "approved": false},
+    {"written": "وش", "spoken_hint": "وش", "category": "colloquial", "approved": false},
+    {"written": "وين", "spoken_hint": "وين", "category": "colloquial", "approved": false},
+    {"written": "الحساب", "spoken_hint": "الحساب", "category": "domain", "approved": false},
+    {"written": "الرابط", "spoken_hint": "الرابط", "category": "domain", "approved": false},
+    {"written": "البيانات", "spoken_hint": "البَيانات", "category": "domain", "approved": false},
+    {"written": "التحويل", "spoken_hint": "التَّحويل", "category": "domain", "approved": false}
+  ],
+  "synthetic_calibration": [
+    {"id": "SA01", "text": "وش اسم الحساب؟", "target": "white Saudi"},
+    {"id": "SA02", "text": "تأكّد من الرابط قبل تكمل.", "target": "white Saudi"},
+    {"id": "SA03", "text": "وين رقم الطلب؟", "target": "white Saudi"},
+    {"id": "SA04", "text": "البيانات تحتاج حماية.", "target": "clear Arabic"}
+  ],
+  "usage": "Human review and future local TTS calibration only; never automatically replace campaign dialogue or synthesize until rights and native pronunciation are approved."
+}

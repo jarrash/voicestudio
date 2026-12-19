@@ -15,6 +15,7 @@ import sys
 
 from .zero_cost import authorize, enable_offline, local_path, validate_model, PolicyError
 
+CAMPAIGN_VERSIONS = ("v4", "v5")
 EXPECTED_FILES = tuple(f"diras-{i:02d}-v4.mp4" for i in range(1, 6))
 
 
@@ -30,10 +31,12 @@ def sha256_file(handle) -> str:
     return digest.hexdigest()
 
 
-def media_files(directory: str | Path) -> list[Path]:
+def media_files(directory: str | Path, campaign: str = "v4") -> list[Path]:
+    if campaign not in CAMPAIGN_VERSIONS:
+        raise PolicyError("Unapproved campaign version")
     root = local_path(directory, directory=True)
     result = []
-    for name in EXPECTED_FILES:
+    for name in (f"diras-{i:02d}-{campaign}.mp4" for i in range(1, 6)):
         path = local_path(root / name, directory=False)
         if path.parent != root or path.stat().st_size == 0:
             raise PolicyError("Media file outside the campaign directory or empty")
@@ -59,7 +62,7 @@ def decode_pcm(path: Path, ffmpeg: str) -> bytes:
     # Only a trusted local executable and explicit local-path protocols. Never a shell.
     return subprocess.run(
         [ffmpeg, "-nostdin", "-v", "error", "-protocol_whitelist", "file,pipe",
-         "-i", str(path), "-map", "0:a:0", "-vn", "-f", "f32le", "-ac", "1",
+         "-i", str(path), "-map", "0:a:0", "-vn", "-t", "61", "-f", "f32le", "-ac", "1",
          "-ar", "16000", "pipe:1"], check=True, capture_output=True, timeout=60,
     ).stdout
 
@@ -75,12 +78,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", required=True)
     parser.add_argument("--media-dir", required=True)
+    parser.add_argument("--campaign", choices=CAMPAIGN_VERSIONS, default="v4")
     parser.add_argument("--cpu-threads", type=int, default=4, choices=range(1, 17))
     parser.add_argument("--output", required=True, help="New local JSON path outside the repository")
     args = parser.parse_args(argv)
     authorize(operation="asr_benchmark", route="local_ct2")
     model_dir = validate_model(args.model_dir)
-    inputs = media_files(args.media_dir)
+    inputs = media_files(args.media_dir, args.campaign)
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise PolicyError("Local FFmpeg is required; automatic install is prohibited")
@@ -112,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
                "segment_count": len(segments), **summarize_words(segments),
                "human_dialect_review": "pending", "commercial_release": "blocked"}
         results.append(row)
-    report = {"schema": "joushen.voice.benchmark.v1", "mode": "zero_cost_local",
+    report = {"schema": "joushen.voice.benchmark.v1", "mode": "zero_cost_local", "campaign_version": args.campaign,
               "provider_calls": 0, "paid_fallback": False, "route": "local_ct2_cpu_int8",
               "engine_version": version("faster-whisper"),
               "model_bin_sha256": sha_file(model_dir / "model.bin"),

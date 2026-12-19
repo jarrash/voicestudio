@@ -77,6 +77,10 @@ class ZeroCostTests(unittest.TestCase):
             with self.assertRaises(PolicyError):
                 media_files(d)
 
+    def test_unknown_campaign_version_blocked(self):
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(PolicyError):
+            media_files(d, "v6")
+
     def test_symlinked_clip_blocked(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -112,6 +116,7 @@ for action in (lambda:socket.getaddrinfo('example.invalid',443),lambda:socket.so
             command = run.call_args.args[0]
             self.assertEqual(command[command.index("-protocol_whitelist") + 1], "file,pipe")
             self.assertFalse(run.call_args.kwargs.get("shell", False))
+            self.assertEqual(command[command.index("-t") + 1], "61")
 
     def test_output_inside_repo_blocked(self):
         with self.assertRaises(PolicyError):

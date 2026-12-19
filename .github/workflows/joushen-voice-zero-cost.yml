@@ -33,3 +33,5 @@ jobs:
         run: PYTHONPATH=. python3 tests/test_joushen_voice.py -v
       - name: Validate acceptance evidence schema and gates
         run: PYTHONPATH=. python3 tests/test_joushen_voice_evidence.py -v
+      - name: Shared HTTP and MCP transport policy tests
+        run: PYTHONPATH=. python3 tests/test_joushen_voice_service.py -v
