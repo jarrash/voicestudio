@@ -1,0 +1,126 @@
+"""Launch the separate local Joushen Studio review prototype (loopback only)."""
+from __future__ import annotations
+import argparse
+import hmac
+import json
+import os
+import sqlite3
+from pathlib import Path
+import sys
+from socketserver import TCPServer
+from wsgiref.simple_server import make_server
+from .intelligence import model_selection_review, pronunciation_suggestions
+from .service import BoundedServer, QuietHandler, safe_report
+from .studio_store import StudioStore, MAX_SCRIPT
+from .zero_cost import PolicyError, enable_offline
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = ROOT / "electron" / "joushen-studio"
+DOCS = ROOT / "docs" / "joushen"
+MAX_BODY = 120_000
+STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/studio.css": ("studio.css", "text/css; charset=utf-8"),
+          "/studio.js": ("studio.js", "application/javascript; charset=utf-8")}
+CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'"
+
+
+def validate_token(token):
+    if not isinstance(token, str) or not 32 <= len(token) <= 256 or not token.isascii() or any(c.isspace() for c in token):
+        raise PolicyError("Set a private random local token of at least 32 characters")
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+class StudioApplication:
+    def __init__(self, store, token, port):
+        validate_token(token)
+        self.store, self.token, self.port = store, token, port
+        self.lexicon = read_json(DOCS / "saudi-pronunciation-v0.1.json")
+        self.models = model_selection_review(read_json(ROOT / "backend/config/model_licenses.json"), [])
+        self.report = safe_report(DOCS / "benchmark-v5-summary.json")
+        self.calibration = read_json(DOCS / "saudi-calibration-v0.2.json")
+        self.voice_template = read_json(DOCS / "voice-registry-template.json")
+        if self.voice_template != {"schema": "joushen.voice.registry.v1", "voices": []}:
+            raise PolicyError("Public voice template must remain empty")
+
+    def __call__(self, environ, respond):
+        def reply(status, payload, kind="application/json; charset=utf-8"):
+            data = payload if isinstance(payload, bytes) else json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            respond(status, [("Content-Type", kind), ("Content-Length", str(len(data))),
+                             ("Cache-Control", "no-store"), ("Content-Security-Policy", CSP),
+                             ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
+                             ("X-Frame-Options", "DENY"), ("Permissions-Policy", "microphone=(), camera=(), geolocation=()")])
+            return [data]
+        host = f"127.0.0.1:{self.port}"
+        origin = environ.get("HTTP_ORIGIN")
+        if environ.get("HTTP_HOST") != host or (origin and origin != f"http://{host}"):
+            return reply("403 Forbidden", {"error": "access_denied"})
+        method, path = environ.get("REQUEST_METHOD"), environ.get("PATH_INFO")
+        if method == "GET" and path in STATIC:
+            filename, kind = STATIC[path]
+            return reply("200 OK", (ASSETS / filename).read_bytes(), kind)
+        auth = environ.get("HTTP_AUTHORIZATION", "")
+        if not hmac.compare_digest(auth.encode("utf-8"), ("Bearer " + self.token).encode("utf-8")):
+            return reply("403 Forbidden", {"error": "access_denied"})
+        try:
+            if method == "GET" and path == "/api/bootstrap":
+                return reply("200 OK", {"projects": self.store.list_projects(), "models": self.models,
+                    "qa": self.report, "lexicon": self.lexicon, "calibration": self.calibration,
+                    "voice_registry": self.voice_template, "policy": {"mode": "zero_cost_local", "generation_authorized": False,
+                    "release_authorized": False, "provider_calls_observed": 0, "integration_mode": "local_handoff_only"}})
+            if method != "POST" or path not in ("/api/projects/create", "/api/projects/update", "/api/lexicon/preview"):
+                return reply("404 Not Found", {"error": "route_denied"})
+            if environ.get("CONTENT_TYPE", "").split(";")[0] != "application/json":
+                return reply("415 Unsupported Media Type", {"error": "json_required"})
+            length = int(environ.get("CONTENT_LENGTH", "-1"))
+            if not 0 < length <= MAX_BODY:
+                raise PolicyError("Body outside bound")
+            payload = json.loads(environ["wsgi.input"].read(length))
+            if path == "/api/projects/create":
+                result = self.store.create(payload)
+            elif path == "/api/projects/update":
+                result = self.store.update(payload)
+            else:
+                if not isinstance(payload, dict) or set(payload) != {"text"} or not isinstance(payload["text"], str) or len(payload["text"]) > MAX_SCRIPT:
+                    raise PolicyError("Invalid preview")
+                result = {"suggestions": pronunciation_suggestions(payload["text"], self.lexicon),
+                          "generation_authorized": False, "replacement_applied": False}
+            return reply("200 OK", result)
+        except (PolicyError, ValueError, OSError, TypeError, RecursionError, sqlite3.Error, UnicodeError):
+            return reply("400 Bad Request", {"error": "operation_blocked"})
+
+
+class LocalStudioServer(BoundedServer):
+    def server_bind(self):
+        # Avoid WSGIServer reverse-DNS lookup: fixed numerical loopback.
+        TCPServer.server_bind(self)
+        self.server_name = "127.0.0.1"
+        self.server_port = self.server_address[1]
+        self.setup_environ()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--state-dir", required=True)
+    parser.add_argument("--port", type=int, default=3923)
+    args = parser.parse_args()
+    if not 1024 <= args.port <= 65535:
+        raise PolicyError("Invalid port")
+    token = os.environ.get("JOUSHEN_STUDIO_TOKEN", "")
+    validate_token(token)
+    # The server needs only loopback bind/listen/accept. The existing offline audit hook
+    # blocks outbound Python connect/DNS; native containment remains separate.
+    enable_offline()
+    application = StudioApplication(StudioStore(args.state_dir), token, args.port)
+    with make_server("127.0.0.1", args.port, application, server_class=LocalStudioServer, handler_class=QuietHandler) as server:
+        print(f"Local studio: http://127.0.0.1:{args.port}", flush=True)
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (PolicyError, OSError, ValueError, sqlite3.Error):
+        print("BLOCKED: local studio preflight failed", file=sys.stderr)
+        raise SystemExit(2) from None

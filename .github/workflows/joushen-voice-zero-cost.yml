@@ -39,3 +39,7 @@ jobs:
         run: PYTHONPATH=. python3 tests/test_joushen_voice_intelligence.py -v
       - name: Validate M2.2 evidence against upstream registry
         run: PYTHONPATH=. python3 tests/test_joushen_voice_intelligence_evidence.py -v
+      - name: Local production studio policy and persistence tests
+        run: PYTHONPATH=. python3 tests/test_joushen_voice_studio.py -v
+      - name: Studio JavaScript syntax
+        run: node --check electron/joushen-studio/studio.js
