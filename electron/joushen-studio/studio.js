@@ -23,7 +23,7 @@ function applyLanguage() {
   $("lang").textContent=$("unlock-lang").textContent=pair("English","العربية");
   $("add-project").setAttribute("aria-label",pair("مشروع جديد","New project"));
   $("toast").hidden=true;
-  if(current){renderProjectList();renderHeader();renderSuggestions();renderQuality();renderModels();renderRatings();renderTimeline();}
+  if(current){renderProjectList();renderHeader();renderSuggestions();renderQuality();renderRepair();renderModels();renderRatings();renderTimeline();}
 }
 function toggleLanguage(){language=language==="ar"?"en":"ar";applyLanguage();}
 $("lang").onclick=$("unlock-lang").onclick=toggleLanguage;
@@ -48,7 +48,7 @@ function allowDiscard(){return !dirty||window.confirm(pair("تجاهل التغ�
 $("lock").onclick=()=>{if(allowDiscard()){token="";if(brandUrl)URL.revokeObjectURL(brandUrl);clearMedia();for(const k of ["a","b"])if(sampleUrls[k])URL.revokeObjectURL(sampleUrls[k]);location.reload();}};
 function clearMedia(){mediaVersion++;media.pause();media.removeAttribute("src");media.load();media.hidden=true;if(mediaUrl)URL.revokeObjectURL(mediaUrl);mediaUrl=null;mediaHash=null;wave=null;mediaFilename="";$("media-file").value="";$("media-name").textContent=pair(staticAr.noMedia,staticEn.noMedia);$("seek").disabled=$("play").disabled=true;drawWave();}
 function clearSamples(){for(const k of ["a","b"]){const audio=$("audio-"+k);audio.pause();audio.removeAttribute("src");audio.load();audio.hidden=true;$("sample-"+k).value="";if(sampleUrls[k])URL.revokeObjectURL(sampleUrls[k]);delete sampleUrls[k];delete sampleHashes[k];ratings[k]={};}}
-function selectProject(p){clearMedia();clearSamples();qa=null;$("qa-file").value="";$("clip-select").value="D01";current=p;dirty=false;suggestions=null;$("title-input").value=p.title;$("script-input").value=p.script;$("integration").value=p.integration;renderProjectList();renderHeader();renderSuggestions();renderQuality();renderModels();renderRatings();renderTimeline();updateChars();}
+function selectProject(p){clearMedia();clearSamples();qa=null;$("qa-file").value="";$("clip-select").value="D01";current=p;dirty=false;suggestions=null;$("title-input").value=p.title;$("script-input").value=p.script;$("integration").value=p.integration;renderProjectList();renderHeader();renderSuggestions();renderQuality();renderRepair();renderModels();renderRatings();renderTimeline();updateChars();}
 function renderProjectList(){const root=$("project-list");root.replaceChildren();for(const p of data.projects){const b=el("button",p.title,p.id===current.id?"active":"");b.type="button";b.onclick=()=>{if(!busy&&p.id!==current.id&&allowDiscard())selectProject(p);};root.append(b);}}
 const isV5=()=>current?.source==="v5_redacted";
 function aggregate(){if(!isV5())return null;const rows=data.qa.results,n=rows.reduce((a,r)=>a+r.word_count,0);return {mean_word_confidence:n?rows.reduce((a,r)=>a+r.mean_word_confidence*r.word_count,0)/n:null,low_confidence_words:rows.reduce((a,r)=>a+r.low_confidence_words,0)};}
@@ -66,6 +66,18 @@ function renderSuggestions(){const root=$("suggestions");root.replaceChildren();
 $("preview").onclick=async()=>{const id=current.id,script=$("script-input").value;try{const result=await api("/api/lexicon/preview",{text:script});if(current.id===id&&$("script-input").value===script){suggestions=result.suggestions;renderSuggestions();}}catch{error();}};
 $("calibration-sample").onclick=()=>{const box=$("script-input"),sample=data.calibration.clips[0].text;const next=box.value+(box.value?"\n":"")+sample;if(next.length>20000){error();return;}box.value=next;box.dispatchEvent(new Event("input"));};
 function renderQuality(){const root=$("quality-rows");root.replaceChildren();if(!isV5()){root.append(el("div",pair("لا توجد نتائج قياس لهذا المشروع.","No benchmark results for this project."),"empty"));return;}for(const r of data.qa.results){const row=el("div",undefined,"quality-row"),bar=el("progress");bar.max=1;bar.value=r.mean_word_confidence??0;bar.setAttribute("aria-label",r.clip_id+" ASR confidence");row.append(el("strong",r.clip_id),bar,el("span",percent(r.mean_word_confidence)+" · "+r.low_confidence_words+" "+pair("مراجعة","review"),"muted"));root.append(row);}}
+function renderRepair(){
+  const root=$("repair-rows"),pilot=$("repair-pilot");root.replaceChildren();pilot.replaceChildren();
+  $("repair-heading").textContent=pair("تحليل مستويات المزيج — M3.2","Whole-mix level analysis — M3.2");
+  $("repair-note").textContent=pair("قياس RMS وذروة العينة، وليس جودة اللهجة أو النبرة. لا استبدال للحوار.","RMS and sample peak; not dialect or intonation quality. No dialogue replacement.");
+  $("repair-status").textContent=pair("مراجعة فقط","Review only");
+  if(!isV5()){root.append(el("div",pair("لا يوجد تحليل لهذا المشروع.","No analysis for this project."),"empty"));pilot.hidden=true;return;}
+  pilot.hidden=false;
+  for(const r of data.repair.clips){const row=el("div",undefined,"repair-row");row.append(el("strong",r.clip_id),el("span","RMS "+r.rms_dbfs.toFixed(2)+" dBFS"),el("span",pair("ذروة ","Peak ")+r.peak_dbfs.toFixed(2)+" dBFS"),el("span",r.gain_db===null?pair("مراجعة يدوية","Manual review"):pair("تعديل مقترح ","Proposed gain ")+(r.gain_db>0?"+":"")+r.gain_db.toFixed(2)+" dB"));root.append(row);}
+  const p=data.repair.preview;
+  if(p){const summary=el("div");summary.append(el("strong",pair("معاينة مزيج فقط — ","Gain-only preview — ")+p.clip_id),el("small",p.before_rms_dbfs.toFixed(2)+" → "+p.after_rms_dbfs.toFixed(2)+" dBFS · "+pair("المدة محفوظة؛ الاستماع البشري معلق","duration preserved; human listening pending")));pilot.append(el("span","↔","signal-mark"),summary);}
+  else pilot.hidden=true;
+}
 function renderModels(){const root=$("model-list");root.replaceChildren();for(const m of data.models.candidates){const row=el("div",undefined,"model-row");row.append(el("strong",m.model_id),el("small",m.license_label+" · "+pair("دليل الجودة غير متاح","Quality evidence unavailable")),el("span",pair("محظور","Blocked"),"pill amber"));root.append(row);}$("voice-count").textContent=data.voice_registry.voices.length;}
 const time=n=>Number.isFinite(n)?Math.floor(n/60).toString().padStart(2,"0")+":"+Math.floor(n%60).toString().padStart(2,"0"):"00:00";
 function drawWave(){const c=$("wave"),w=Math.max(1,c.clientWidth),h=64;c.width=w*devicePixelRatio;c.height=h*devicePixelRatio;const ctx=c.getContext("2d");ctx.scale(devicePixelRatio,devicePixelRatio);ctx.strokeStyle="#3c473f";ctx.beginPath();ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();if(!wave)return;ctx.fillStyle="#c8f36a";const bars=Math.min(wave.length,Math.floor(w/3));for(let i=0;i<bars;i++){const v=wave[Math.floor(i*wave.length/bars)],a=Math.max(1,v*(h-8));ctx.fillRect(i*w/bars,(h-a)/2,Math.max(1,w/bars-1),a);}}

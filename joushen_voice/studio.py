@@ -12,6 +12,7 @@ import sys
 from socketserver import TCPServer
 from wsgiref.simple_server import make_server
 from .handoff import make_handoff
+from .repair import validate_public
 from .intelligence import model_selection_review, pronunciation_suggestions
 from .service import BoundedServer, QuietHandler, safe_report
 from .studio_store import StudioStore, MAX_SCRIPT
@@ -58,6 +59,9 @@ class StudioApplication:
         self.lexicon = read_json(DOCS / "saudi-pronunciation-v0.1.json")
         self.models = model_selection_review(read_json(ROOT / "backend/config/model_licenses.json"), [])
         self.report = safe_report(DOCS / "benchmark-v5-summary.json")
+        self.repair_report = validate_public(read_json(DOCS / "repair-evidence-m3.2.json"))
+        if [r["uncertainty_count"] for r in self.repair_report["clips"]] != [r["low_confidence_words"] for r in self.report["results"]]:
+            raise PolicyError("Repair evidence does not match V5 uncertainty counts")
         self.calibration = read_json(DOCS / "saudi-calibration-v0.2.json")
         self.voice_template = read_json(DOCS / "voice-registry-template.json")
         if self.voice_template != {"schema": "joushen.voice.registry.v1", "voices": []}:
@@ -93,7 +97,7 @@ class StudioApplication:
                 return reply("200 OK", self.logo, "image/png")
             if method == "GET" and path == "/api/bootstrap":
                 return reply("200 OK", {"projects": self.store.list_projects(), "models": self.models,
-                    "qa": self.report, "lexicon": self.lexicon, "calibration": self.calibration,
+                    "qa": self.report, "repair":self.repair_report, "lexicon": self.lexicon, "calibration": self.calibration,
                     "voice_registry": self.voice_template, "brand": {"private_png_available": self.logo is not None}, "policy": {"mode": "zero_cost_local", "generation_authorized": False,
                     "release_authorized": False, "provider_calls_observed": 0, "integration_mode": "local_handoff_only"}})
             if method != "POST" or path not in ("/api/projects/create", "/api/projects/update", "/api/lexicon/preview", "/api/handoff"):

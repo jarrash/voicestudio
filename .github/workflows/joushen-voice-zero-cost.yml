@@ -51,5 +51,10 @@ jobs:
         run: |
           node --check electron/joushen-studio/desktop.cjs
           node --check tests/joushen_studio_cdp_smoke.cjs
+      - name: M3.2 local repair engine and PCM fixture
+        run: |
+          command -v ffmpeg
+          command -v ffprobe
+          PYTHONPATH=. python3 tests/test_joushen_voice_repair.py -v
       - name: Browser acceptance using existing Chromium only
         run: node tests/joushen_studio_cdp_smoke.cjs

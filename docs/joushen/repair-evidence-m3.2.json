@@ -1,0 +1,81 @@
+{
+  "schema": "joushen.voice.repair-public.v1",
+  "campaign_version": "v5",
+  "mode": "zero_cost_local",
+  "reference_status": "not_supplied",
+  "clips": [
+    {
+      "clip_id": "D01",
+      "duration_s": 30.016,
+      "sample_rate_hz": 48000,
+      "channels": 1,
+      "peak_dbfs": -1.796,
+      "rms_dbfs": -18.734,
+      "quiet_span_count": 1,
+      "full_scale_sample_count": 0,
+      "uncertainty_count": 3,
+      "gain_db": 0.734
+    },
+    {
+      "clip_id": "D02",
+      "duration_s": 30.016,
+      "sample_rate_hz": 48000,
+      "channels": 1,
+      "peak_dbfs": -1.795,
+      "rms_dbfs": -18.25,
+      "quiet_span_count": 1,
+      "full_scale_sample_count": 0,
+      "uncertainty_count": 0,
+      "gain_db": 0.25
+    },
+    {
+      "clip_id": "D03",
+      "duration_s": 30.016,
+      "sample_rate_hz": 48000,
+      "channels": 1,
+      "peak_dbfs": -1.785,
+      "rms_dbfs": -18.624,
+      "quiet_span_count": 1,
+      "full_scale_sample_count": 0,
+      "uncertainty_count": 2,
+      "gain_db": 0.623
+    },
+    {
+      "clip_id": "D04",
+      "duration_s": 30.016,
+      "sample_rate_hz": 48000,
+      "channels": 1,
+      "peak_dbfs": -1.8,
+      "rms_dbfs": -18.694,
+      "quiet_span_count": 1,
+      "full_scale_sample_count": 0,
+      "uncertainty_count": 1,
+      "gain_db": 0.693
+    },
+    {
+      "clip_id": "D05",
+      "duration_s": 30.016,
+      "sample_rate_hz": 48000,
+      "channels": 1,
+      "peak_dbfs": -1.797,
+      "rms_dbfs": -18.384,
+      "quiet_span_count": 1,
+      "full_scale_sample_count": 0,
+      "uncertainty_count": 1,
+      "gain_db": 0.384
+    }
+  ],
+  "preview": {
+    "clip_id": "D01",
+    "gain_db": 0.734,
+    "before_rms_dbfs": -18.734,
+    "after_rms_dbfs": -18.0,
+    "before_peak_dbfs": -1.796,
+    "after_peak_dbfs": -1.062,
+    "duration_preserved": true,
+    "full_scale_sample_count": 0
+  },
+  "provider_calls": 0,
+  "generation_authorized": false,
+  "release_authorized": false
+}

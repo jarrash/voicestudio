@@ -41,6 +41,10 @@ class StudioTests(unittest.TestCase):
         self.assertFalse(data["policy"]["release_authorized"])
         self.assertEqual(data["voice_registry"]["voices"],[])
         self.assertNotIn("model_bin_sha256",data["qa"])
+        self.assertEqual(len(data["repair"]["clips"]),5)
+        self.assertEqual(data["repair"]["preview"]["clip_id"],"D01")
+        self.assertNotIn("sha256",json.dumps(data["repair"]))
+        self.assertFalse(data["repair"]["release_authorized"])
 
     def test_auth_host_origin(self):
         for overrides in ({"HTTP_AUTHORIZATION":"Bearer bad"}, {"HTTP_HOST":"evil.test"},

@@ -78,7 +78,7 @@ async function main(){
   await click("#marker-list button");assert(Math.abs(await run(q("#media-player")+".currentTime")-.2)<.1);
   await click("#play");await condition("!document.querySelector('#media-player').paused","audio playback");
   await click("#play");
-  await click("#nav [data-view=quality]");assert.equal(await run("document.querySelectorAll('.quality-row').length"),5);
+  await click("#nav [data-view=quality]");assert.equal(await run("document.querySelectorAll('.quality-row').length"),5);assert.equal(await run("document.querySelectorAll('.repair-row').length"),5);assert((await textOf("#repair-pilot")).includes("D01"));
   await click("#nav [data-view=compare]");
   for(const k of ["a","b"]){await file("#sample-"+k,wavPath);await fill("#rating-"+k+"-naturalness","4");}
   await condition("!document.querySelector('#export-ratings').disabled","A/B hashes ready");
@@ -96,7 +96,7 @@ async function main(){
   assert(await run("document.documentElement.scrollWidth<=innerWidth"),"mobile overflow");
   await click("#add-project");await fill("#new-title","Synthetic test");await click("#new-form button[type=submit]");
   await condition("document.querySelector('#project-title').textContent==='Synthetic test'","new project");
-  assert.equal(await textOf("#metric-confidence"),"—");
+  assert.equal(await textOf("#metric-confidence"),"—");await click("#nav [data-view=quality]");assert.equal(await run("document.querySelectorAll('.repair-row').length"),0);assert(await run("document.querySelector('#repair-pilot').hidden"));
   await click("#lock");await condition("!document.querySelector('#unlock').hidden","lock");
   assert.deepEqual(errors,[]);
   // Chromium native media controls emit Image events for embedded SVG UI icons.

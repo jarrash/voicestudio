@@ -1,0 +1,11 @@
+# VS-M3.2 — Intelligent Voice Repair Engine
+
+Parent: `8010aa9e95c25288a985fac6744448fe8be27a41`. Isolated JEOS branch; Zero-Cost, generation/release always blocked.
+
+- Bind 5 exact V5 media files and M2.2 QA via SHA-256; no V6 mixing. Validate all marker intervals against decoded native audio duration.
+- Native-rate/mono-or-stereo audio decode through existing local FFprobe/FFmpeg only (forced MOV, external drefs disabled, file/pipe protocols, bounded duration/size, timeout). No upload, model download or provider calls.
+- Measure whole-mix RMS and sample peak dBFS, full-scale sample count, 20 ms envelope percentiles and continuous low-energy spans. Not integrated LUFS, true peak, speech pauses, emotion/prosody or standalone voice analysis; isolated stems and human review required for voice-level conclusions.
+- Optional strict, source/model-bound timed ASR and operator-recorded approved reference; bounded token edit alignment preserving dialect words/hamza, ordered nonoverlapping intervals, substitutions/insertions/deletions as review candidates only. Deletion timing is adjacent interval, not observed. No confirmed pronunciation verdict, reference absent means no comparison. ASR and reference are supplied externally to this module.
+- Produce private time-linked uncertainty queue and bounded gain recommendation. Only explicit operator-selected source and new private WAV output permits a non-generative whole-mix linear-gain preview, capped ±3 dB with -1 dBFS sample peak ceiling and no full-scale source. Heuristic target -18 dBFS RMS (not broadcast compliance). Preserve sample rate/channels/frames, parent hash and actual output SHA-256; re-read PCM24 output to measure before/after and verify source unchanged. No speech replacement, auto-correction or video remux.
+- Store version receipt private; no overwrite, no repository private inputs/outputs, output path outside repository. Public numeric-only report and V5-only read-only UI; do not expose source hashes, times, private words, source paths or preview binary to GitHub.
+- JEOS independent review, synthetic positive/negative/actual local FFmpeg fixtures and existing Chromium CI. Human listening, approved script, dialect acceptance, packaging and required status enforcement remain separate.
