@@ -1,0 +1,55 @@
+{
+  "campaign_version": "v5",
+  "clip_count": 5,
+  "clips": [
+    {
+      "association": "qa_marker_correlated_not_authenticated",
+      "clip_id": "D01",
+      "marker_outside_segment_count": 1,
+      "matched_marker_count": 3,
+      "segment_count": 6
+    },
+    {
+      "association": "clip_id_only_no_markers",
+      "clip_id": "D02",
+      "marker_outside_segment_count": 0,
+      "matched_marker_count": 0,
+      "segment_count": 6
+    },
+    {
+      "association": "qa_marker_correlated_not_authenticated",
+      "clip_id": "D03",
+      "marker_outside_segment_count": 0,
+      "matched_marker_count": 2,
+      "segment_count": 7
+    },
+    {
+      "association": "qa_marker_correlated_not_authenticated",
+      "clip_id": "D04",
+      "marker_outside_segment_count": 0,
+      "matched_marker_count": 1,
+      "segment_count": 7
+    },
+    {
+      "association": "qa_marker_correlated_not_authenticated",
+      "clip_id": "D05",
+      "marker_outside_segment_count": 0,
+      "matched_marker_count": 1,
+      "segment_count": 6
+    }
+  ],
+  "excluded_known_diagnostic_lines": 1,
+  "full_timed_asr_ready": false,
+  "generation_authorized": false,
+  "marker_outside_segment_count": 1,
+  "matched_marker_count": 7,
+  "mode": "zero_cost_local",
+  "native_review_status": "pending",
+  "new_inference_calls": 0,
+  "provenance_status": "historical_operator_record_correlated_not_authenticated",
+  "provider_calls": 0,
+  "reference_status": "not_supplied",
+  "release_authorized": false,
+  "schema": "joushen.voice.legacy-recovery-summary.v1",
+  "segment_count": 32
+}
