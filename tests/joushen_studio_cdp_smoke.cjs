@@ -85,6 +85,45 @@ async function main(){
   await click("#export-ratings");
   const ratings=await wait(()=>{const f=path.join(downloads,"voice-ab-draft.json");return fs.existsSync(f)&&JSON.parse(fs.readFileSync(f,"utf8"));},"A/B export");
   assert.equal(ratings.sample_sha256.a,digest);assert.equal(ratings.complete,false);
+  // M3.3: direction evidence persists, same-field edit after save is not lost.
+  await click("#nav [data-view=direction]");
+  await condition("!!document.querySelector('#dir-D01-reference_draft')&&!document.querySelector('#save-direction').disabled","direction load");
+  await fill("#dir-D01-reference_draft","First synthetic draft");await click("#save-direction");
+  await condition("document.querySelector('#direction-status').textContent==='Saved draft'","first direction save");
+  await fill("#dir-D01-reference_draft","Second synthetic draft");
+  for(let i=2;i<=5;i++)await fill("#dir-D0"+i+"-reference_draft","Synthetic clip "+i);
+  await click("#add-pronunciation");await fill("#dict-written-0","test");await fill("#dict-hint-0","test hint");await click("#save-direction");
+  await condition("document.querySelector('#direction-status').textContent==='Saved draft'","second direction save");
+  assert.equal(await run(q("#dir-D01-reference_draft")+".value"),"Second synthetic draft");
+  await fill("#reference-receipt","b".repeat(64));await click("#reference-attested");await click("#export-reference");
+  const ref=await wait(()=>{const f=path.join(downloads,"voice-reference-record.json");return fs.existsSync(f)&&JSON.parse(fs.readFileSync(f,"utf8"));},"reference export");
+  assert.equal(ref.clips[0].text,"Second synthetic draft");
+  await click("#direction-handoff");
+  const directionHandoff=await wait(()=>{const f=path.join(downloads,"voice-direction-handoff.json");return fs.existsSync(f)&&JSON.parse(fs.readFileSync(f,"utf8"));},"direction handoff");
+  assert.equal(directionHandoff.clips,undefined);assert.equal(directionHandoff.reference_draft_count,5);assert.equal(directionHandoff.release_authorized,false);
+  const timedPath=path.join(tmp,"timed.json");
+  fs.writeFileSync(timedPath,JSON.stringify({schema:"joushen.voice.timed-asr.v1",campaign_version:"v5",mode:"zero_cost_local",provider_calls:0,model_bin_sha256:"a".repeat(64),clips:Array.from({length:5},(_,i)=>({clip_id:"D0"+(i+1),media_sha256:i===0?digest:"f".repeat(64),words:[{word:"synthetic",start_s:.2,end_s:.3,confidence:.4}]}))}));
+  await file("#timed-file",timedPath);
+  await condition("document.querySelector('#timed-status').textContent.includes('Imported')","timed import");
+  await click("#nav [data-view=editor]");await condition("!!document.querySelector('#timed-list button:not([disabled])')","hash-matched observed word");
+  await fill("#clip-select","D02");assert.equal(await run("document.querySelectorAll('#timed-list button').length"),0);
+  await fill("#clip-select","D01");await click("#nav [data-view=direction]");
+  const manifest={schema:"joushen.voice.saudi-acceptance-manifest.v1",campaign_version:"v5",qa_sha256:"a".repeat(64),reference_status:"operator_recorded",clips:Array.from({length:5},(_,i)=>({clip_id:"D0"+(i+1),media_sha256:digest,reference_sha256:"b".repeat(64),uncertainty_markers:[{issue_id:"D0"+(i+1)+"-U001",start_s:.2,end_s:.3,asr_confidence:.4}]})),required_reviewers:2,minimum_each_rating:4,mode:"zero_cost_local",generation_authorized:false,release_authorized:false};
+  function sorted(x){if(Array.isArray(x))return x.map(sorted);if(x&&typeof x==="object")return Object.fromEntries(Object.keys(x).sort().map(k=>[k,sorted(x[k])]));return x;}
+  const packetPath=path.join(tmp,"packet.json");
+  fs.writeFileSync(packetPath,JSON.stringify({manifest,manifest_sha256:createHash("sha256").update(JSON.stringify(sorted(manifest))).digest("hex"),review_template:{},status:"awaiting_two_reviewers",release_authorized:false}));
+  await file("#review-packet",packetPath);
+  await condition("!!document.querySelector('#review-id')","review form");
+  assert.equal(await run(q("#review-id")+".value"),"");
+  await fill("#review-id","synthetic_reviewer");await fill("#review-receipt","c".repeat(64));
+  await run(`(()=>{for(const s of document.querySelectorAll("#review-form select")){s.value=s.id.includes("additional_errors_found")?"false":s.id.endsWith("-U001")?"clear_as_spoken":["naturalness","intelligibility","saudi_fit","brand_fidelity"].some(k=>s.id.endsWith(k))?"4":"true";s.dispatchEvent(new Event("change",{bubbles:true}));}})()`);
+  await click("#review-export");
+  const reviewer=await wait(()=>{const f=path.join(downloads,"voice-native-review-record.json");return fs.existsSync(f)&&JSON.parse(fs.readFileSync(f,"utf8"));},"review export");
+  assert.equal(reviewer.clips.length,5);assert.equal(reviewer.clips[0].ratings.saudi_fit,4);
+  // Ordinary save must invalidate direction export, not disable editing indefinitely.
+  await click("#save");
+  await condition("document.querySelector('#direction-status').textContent.includes('Stale')&&!document.querySelector('#save-direction').disabled","ordinary save stale direction");
+  await click("#save-direction");await condition("document.querySelector('#direction-status').textContent==='Saved draft'","resaved direction");
   await click("#nav [data-view=models]");assert.equal(await run("document.querySelectorAll('.model-row').length"),5);
   await click("#nav [data-view=integrations]");await click("#export-handoff");
   const handoff=await wait(()=>{const f=path.join(downloads,"voice-handoff-draft.json");return fs.existsSync(f)&&JSON.parse(fs.readFileSync(f,"utf8"));},"handoff export");
@@ -94,9 +133,10 @@ async function main(){
   const screenshot=await cdp("Page.captureScreenshot",{format:"png"});assert(screenshot.data.length>1000);
   await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:false});
   assert(await run("document.documentElement.scrollWidth<=innerWidth"),"mobile overflow");
+  await click("#nav [data-view=direction]");assert(await run("document.documentElement.scrollWidth<=innerWidth"),"direction mobile overflow");
   await click("#add-project");await fill("#new-title","Synthetic test");await click("#new-form button[type=submit]");
   await condition("document.querySelector('#project-title').textContent==='Synthetic test'","new project");
-  assert.equal(await textOf("#metric-confidence"),"—");await click("#nav [data-view=quality]");assert.equal(await run("document.querySelectorAll('.repair-row').length"),0);assert(await run("document.querySelector('#repair-pilot').hidden"));
+  assert.equal(await textOf("#metric-confidence"),"—");await click("#nav [data-view=direction]");await condition("!!document.querySelector('#dir-P01-reference_draft')","generic direction scope");assert(await run("document.querySelector('#native-review').hidden"));await click("#nav [data-view=quality]");assert.equal(await run("document.querySelectorAll('.repair-row').length"),0);assert(await run("document.querySelector('#repair-pilot').hidden"));
   await click("#lock");await condition("!document.querySelector('#unlock').hidden","lock");
   assert.deepEqual(errors,[]);
   // Chromium native media controls emit Image events for embedded SVG UI icons.

@@ -12,6 +12,7 @@ import sys
 from socketserver import TCPServer
 from wsgiref.simple_server import make_server
 from .handoff import make_handoff
+from .direction import review_template, validate_review_draft, validate_timed_import
 from .repair import validate_public
 from .intelligence import model_selection_review, pronunciation_suggestions
 from .service import BoundedServer, QuietHandler, safe_report
@@ -100,7 +101,7 @@ class StudioApplication:
                     "qa": self.report, "repair":self.repair_report, "lexicon": self.lexicon, "calibration": self.calibration,
                     "voice_registry": self.voice_template, "brand": {"private_png_available": self.logo is not None}, "policy": {"mode": "zero_cost_local", "generation_authorized": False,
                     "release_authorized": False, "provider_calls_observed": 0, "integration_mode": "local_handoff_only"}})
-            if method != "POST" or path not in ("/api/projects/create", "/api/projects/update", "/api/lexicon/preview", "/api/handoff"):
+            if method != "POST" or path not in ("/api/projects/create", "/api/projects/update", "/api/lexicon/preview", "/api/handoff", "/api/direction/load", "/api/direction/save", "/api/direction/handoff", "/api/direction/reference", "/api/direction/timed", "/api/direction/review/template", "/api/direction/review/check"):
                 return reply("404 Not Found", {"error": "route_denied"})
             if environ.get("CONTENT_TYPE", "").split(";")[0] != "application/json":
                 return reply("415 Unsupported Media Type", {"error": "json_required"})
@@ -112,6 +113,29 @@ class StudioApplication:
                 result = self.store.create(payload)
             elif path == "/api/projects/update":
                 result = self.store.update(payload)
+            elif path == "/api/direction/load":
+                result = self.store.direction(payload)
+            elif path == "/api/direction/save":
+                result = self.store.direction(payload, save=True)
+            elif path == "/api/direction/reference":
+                result = self.store.direction(payload, reference=True)
+            elif path == "/api/direction/handoff":
+                result = self.store.direction(payload, handoff=True)
+            elif path in ("/api/direction/timed", "/api/direction/review/template", "/api/direction/review/check"):
+                fields = {"id","revision","packet","review"} if path.endswith("/check") else {"id","revision","packet"}
+                if not isinstance(payload,dict) or set(payload)!=fields:
+                    raise PolicyError("Invalid direction import")
+                record=self.store.direction({k:payload[k] for k in ("id","revision")})
+                # P01 is not the V5 campaign. Imported evidence is never persisted or authenticated.
+                if len(record["draft"]["clips"])!=5:
+                    raise PolicyError("V5 evidence is campaign-scoped")
+                if path.endswith("/timed"):
+                    result=validate_timed_import(payload["packet"])
+                elif path.endswith("/template"):
+                    result={"template":review_template(payload["packet"]), "status":"imported_unverified"}
+                else:
+                    result={"review":validate_review_draft(payload["packet"],payload["review"]),
+                            "status":"operator_recorded_unverified","release_authorized":False}
             elif path == "/api/handoff":
                 if not isinstance(payload, dict) or set(payload) != {"id", "revision"} or type(payload["revision"]) is not int:
                     raise PolicyError("Invalid handoff request")
