@@ -35,3 +35,7 @@ jobs:
         run: PYTHONPATH=. python3 tests/test_joushen_voice_evidence.py -v
       - name: Shared HTTP and MCP transport policy tests
         run: PYTHONPATH=. python3 tests/test_joushen_voice_service.py -v
+      - name: Saudi voice intelligence and privacy gate tests
+        run: PYTHONPATH=. python3 tests/test_joushen_voice_intelligence.py -v
+      - name: Validate M2.2 evidence against upstream registry
+        run: PYTHONPATH=. python3 tests/test_joushen_voice_intelligence_evidence.py -v

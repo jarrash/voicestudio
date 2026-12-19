@@ -1,0 +1,23 @@
+{
+  "schema": "joushen.voice.calibration.v1",
+  "calibration_id": "saudi-v0.2-draft",
+  "status": "draft_pending_native_review",
+  "purpose": "Original neutral calibration phrases for comparable local TTS review; targets are proposed, not verified dialect references.",
+  "clips": [
+    {"id":"S01","target":"white Saudi","text":"وش رايك نتأكد من الحساب قبل نكمل؟"},
+    {"id":"S02","target":"white Saudi","text":"دِراس يساعدك تعرف وضع ظهور علامتك."},
+    {"id":"S03","target":"white Saudi","text":"خلّنا نتأكد من البيانات بهدوء."},
+    {"id":"S04","target":"Najdi","text":"وش رايك نراجع التفاصيل؟"},
+    {"id":"S05","target":"Najdi","text":"الحين كل شي واضح؟"},
+    {"id":"S06","target":"Najdi","text":"عطنا دقيقة، وبنرد عليك."},
+    {"id":"S07","target":"Hijazi","text":"إيش رايك نراجع التفاصيل؟"},
+    {"id":"S08","target":"Hijazi","text":"دحين كل شي واضح؟"},
+    {"id":"S09","target":"Hijazi","text":"خلّينا نتأكد من البيانات."},
+    {"id":"S10","target":"Gulf / Saudi eastern review","text":"شلون أتأكد من هالحساب؟"},
+    {"id":"S11","target":"Gulf / Saudi eastern review","text":"وين أحصل التفاصيل؟"},
+    {"id":"S12","target":"Gulf / Saudi eastern review","text":"خلنا نراجع الموضوع أول."}
+  ],
+  "rating_dimensions": ["naturalness", "intelligibility", "saudi_fit", "brand_fidelity"],
+  "scale": "1–5 per dimension; two independent Saudi-native reviewers; no quality claim without evidence; only identical corpus and exact local model revision comparable",
+  "generation_authorized": false
+}

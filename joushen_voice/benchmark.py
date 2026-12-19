@@ -8,12 +8,14 @@ from __future__ import annotations
 import argparse
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 
 from .zero_cost import authorize, enable_offline, local_path, validate_model, PolicyError
+from .intelligence import WordObservation, unclear_queue
 
 CAMPAIGN_VERSIONS = ("v4", "v5")
 EXPECTED_FILES = tuple(f"diras-{i:02d}-v4.mp4" for i in range(1, 6))
@@ -74,6 +76,24 @@ def summarize_words(segments) -> dict:
             "mean_word_confidence": round(sum(probabilities) / n, 3) if n else None}
 
 
+def private_issue_payload(campaign: str, model_digest: str, rows: list[dict]) -> dict:
+    return {"schema": "joushen.voice.private-qa.v1", "campaign_version": campaign,
+            "mode": "zero_cost_local", "model_bin_sha256": model_digest,
+            "threshold": 0.5, "reference_script": "not_supplied", "human_review": "pending",
+            "auto_repair_applied": False, "clips": rows}
+
+
+def write_private_json(path: Path, payload: dict) -> None:
+    # Owner-private file, never overwrite or follow a final symlink. POSIX permissions
+    # are restrictive; on Windows owner must configure directory ACLs separately.
+    path = validate_output(path)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle, ensure_ascii=False, indent=2)
+        handle.write("\n")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", required=True)
@@ -81,6 +101,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--campaign", choices=CAMPAIGN_VERSIONS, default="v4")
     parser.add_argument("--cpu-threads", type=int, default=4, choices=range(1, 17))
     parser.add_argument("--output", required=True, help="New local JSON path outside the repository")
+    parser.add_argument("--private-qa", help="Optional new owner-private issue queue outside repository; contains uncertain words")
     args = parser.parse_args(argv)
     authorize(operation="asr_benchmark", route="local_ct2")
     model_dir = validate_model(args.model_dir)
@@ -89,6 +110,9 @@ def main(argv: list[str] | None = None) -> int:
     if not ffmpeg:
         raise PolicyError("Local FFmpeg is required; automatic install is prohibited")
     output = validate_output(args.output)
+    qa_output = validate_output(args.private_qa) if args.private_qa else None
+    if qa_output == output:
+        raise PolicyError("Private QA and aggregate report must be separate files")
     enable_offline()
     # Lazy imports: test the policy without installing ML dependencies or models.
     import numpy as np
@@ -98,6 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     model = WhisperModel(str(model_dir), device="cpu", compute_type="int8",
                          local_files_only=True, cpu_threads=args.cpu_threads)
     results = []
+    qa_rows = []
     for i, path in enumerate(inputs, 1):
         audio = np.frombuffer(decode_pcm(path, ffmpeg), dtype=np.float32)
         if audio.size == 0 or audio.size > 16000 * 60 or not np.isfinite(audio).all():
@@ -116,6 +141,14 @@ def main(argv: list[str] | None = None) -> int:
                "segment_count": len(segments), **summarize_words(segments),
                "human_dialect_review": "pending", "commercial_release": "blocked"}
         results.append(row)
+        if qa_output is not None:
+            observations = (WordObservation(w.word, float(w.start), float(w.end), float(w.probability))
+                            for segment in segments for w in (segment.words or []))
+            issues = unclear_queue(observations, duration_s=len(audio) / 16000)
+            if len(issues) != row["low_confidence_words"]:
+                raise PolicyError("Private queue disagrees with aggregate uncertainty count")
+            qa_rows.append({"clip_id": row["clip_id"], "source_sha256": sha_file(path),
+                            "issues": issues, "review_all_dialogue": True})
     report = {"schema": "joushen.voice.benchmark.v1", "mode": "zero_cost_local", "campaign_version": args.campaign,
               "provider_calls": 0, "paid_fallback": False, "route": "local_ct2_cpu_int8",
               "engine_version": version("faster-whisper"),
@@ -127,6 +160,8 @@ def main(argv: list[str] | None = None) -> int:
     with output.open("x", encoding="utf-8") as handle:
         json.dump(report, handle, ensure_ascii=False, indent=2)
         handle.write("\n")
+    if qa_output is not None:
+        write_private_json(qa_output, private_issue_payload(args.campaign, report["model_bin_sha256"], qa_rows))
     return 0
 
 

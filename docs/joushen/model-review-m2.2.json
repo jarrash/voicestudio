@@ -1,0 +1,100 @@
+{
+  "schema": "joushen.voice.model-review.v1",
+  "source_registry_version": "2026-10-09.draft1",
+  "source_sha256": "d34f77a5ad971cc478ed1fbb2defbf0f8dbd9e4557450b7cf71d0feb8ce4e2ad",
+  "registry_records": 91,
+  "registry_commercial_flags": 0,
+  "candidate_count": 5,
+  "generation_authorized_count": 0,
+  "decision": "review_only_no_generation",
+  "candidates": [
+    {
+      "model_id": "k2-fsa/OmniVoice",
+      "license_label": "CC-BY-NC (version unspecified); Higgs Audio 2; Meta Llama 3",
+      "review_status": "noncommercial",
+      "runtime_revision": "c5fdb5ccb189668d56333f77ba2629f4cd7535f4",
+      "commercial_status": "blocked",
+      "quality_score": null,
+      "generation_authorized": false,
+      "reasons": [
+        "noncommercial_terms",
+        "component_evidence_incomplete",
+        "inference_or_output_rights_not_cleared",
+        "local_artifact_not_verified",
+        "saudi_native_quality_not_evaluated",
+        "human_release_approval_required"
+      ]
+    },
+    {
+      "model_id": "FunAudioLLM/Fun-CosyVoice3-0.5B-2512",
+      "license_label": "apache-2.0",
+      "review_status": "unreviewed",
+      "runtime_revision": "29e01c4e8d000f4bcd70751be16fa94bf3d85a18",
+      "commercial_status": "blocked",
+      "quality_score": null,
+      "generation_authorized": false,
+      "reasons": [
+        "commercial_review_missing",
+        "component_evidence_incomplete",
+        "inference_or_output_rights_not_cleared",
+        "local_artifact_not_verified",
+        "saudi_native_quality_not_evaluated",
+        "human_release_approval_required"
+      ]
+    },
+    {
+      "model_id": "openbmb/VoxCPM2",
+      "license_label": "apache-2.0",
+      "review_status": "unreviewed",
+      "runtime_revision": "bffb3df5a29440629464e5e839f4d214c8714c3d",
+      "commercial_status": "blocked",
+      "quality_score": null,
+      "generation_authorized": false,
+      "reasons": [
+        "commercial_review_missing",
+        "component_evidence_incomplete",
+        "inference_or_output_rights_not_cleared",
+        "local_artifact_not_verified",
+        "saudi_native_quality_not_evaluated",
+        "human_release_approval_required"
+      ]
+    },
+    {
+      "model_id": "OpenMOSS-Team/MOSS-TTS-v1.5",
+      "license_label": "apache-2.0",
+      "review_status": "unreviewed",
+      "runtime_revision": "cdd3b911b1585e3f2dbc7775ef10f9926f58850a",
+      "commercial_status": "blocked",
+      "quality_score": null,
+      "generation_authorized": false,
+      "reasons": [
+        "commercial_review_missing",
+        "component_evidence_incomplete",
+        "inference_or_output_rights_not_cleared",
+        "local_artifact_not_verified",
+        "saudi_native_quality_not_evaluated",
+        "human_release_approval_required"
+      ]
+    },
+    {
+      "model_id": "rednote-hilab/dots.tts-soar",
+      "license_label": "apache-2.0",
+      "review_status": "unreviewed",
+      "runtime_revision": null,
+      "commercial_status": "blocked",
+      "quality_score": null,
+      "generation_authorized": false,
+      "reasons": [
+        "commercial_review_missing",
+        "component_evidence_incomplete",
+        "runtime_revision_unpinned",
+        "inference_or_output_rights_not_cleared",
+        "local_artifact_not_verified",
+        "saudi_native_quality_not_evaluated",
+        "human_release_approval_required"
+      ]
+    }
+  ],
+  "quality_ranking_for_review": [],
+  "selected_for_generation": null
+}

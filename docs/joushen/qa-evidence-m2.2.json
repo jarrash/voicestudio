@@ -1,0 +1,35 @@
+{
+  "schema": "joushen.voice.qa-evidence.v1",
+  "campaign_version": "v5",
+  "mode": "zero_cost_local",
+  "provider_calls": 0,
+  "paid_fallback": false,
+  "threshold": 0.5,
+  "reference_script": "not_supplied",
+  "native_review": "pending",
+  "auto_repair_applied": false,
+  "private_queue_exported": true,
+  "clip_counts": [
+    {
+      "clip_id": "D01",
+      "uncertain_word_count": 3
+    },
+    {
+      "clip_id": "D02",
+      "uncertain_word_count": 0
+    },
+    {
+      "clip_id": "D03",
+      "uncertain_word_count": 2
+    },
+    {
+      "clip_id": "D04",
+      "uncertain_word_count": 1
+    },
+    {
+      "clip_id": "D05",
+      "uncertain_word_count": 1
+    }
+  ],
+  "verified_against_m2_1_aggregate": true
+}

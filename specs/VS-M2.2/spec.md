@@ -1,0 +1,8 @@
+# VS-M2.2 — Saudi Voice Intelligence Engine
+
+- A01: inspect exact upstream licence registry; explicit candidate list; fail closed on inconsistent/missing/duplicate records. No licence label, score, consent record, synthetic data or local config self-authorizes generation. Exact runtime revisions are required for score joins. There are no currently cleared model flags.
+- A02: configurable Saudi spelling/pronunciation lexicon returns word-boundary suggestions without rewriting locked content. Draft and recorded-reviewed entries are suggestions only. Approve pronunciation with native reviewers and reference before synthesis.
+- A03: original calibration corpus and structured two-native-reviewer ratings; compare on identical corpus and exact revision, reject unsupported, remote/paid, duplicate and out-of-range evidence; no fake measured scores.
+- A04: derive local private timecoded uncertainty queue from actual word-level ASR on five V5 clips and compare counts with aggregate; no claim of confirmed errors or WER without reference. Report short private issue snippets outside repository; public evidence numeric only. No auto-repair/audio mutation.
+- A05: consent-scoped, revocation/expiry-aware metadata-only voice registry; no voice assets or identities committed; no enrollment or cloning without authenticated authority, model clearance and explicit approval. Empty approved registry until evidence is supplied.
+- A06: model-free positive and negative tests, independent review and targeted remote CI, preserve isolated branch; full product CI, human acceptance, egress isolation, licence and branch rules remain gates. No merge or production release.
