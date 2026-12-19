@@ -53,8 +53,7 @@ jobs:
           node --check tests/joushen_studio_cdp_smoke.cjs
       - name: M3.2 local repair engine and PCM fixture
         run: |
-          command -v ffmpeg
-          command -v ffprobe
+          if command -v ffmpeg && command -v ffprobe; then echo "Native decoder fixture enabled"; else echo "Native decoder fixture unavailable; explicitly skipped; no installer or download"; fi
           PYTHONPATH=. python3 tests/test_joushen_voice_repair.py -v
       - name: Browser acceptance using existing Chromium only
         run: node tests/joushen_studio_cdp_smoke.cjs

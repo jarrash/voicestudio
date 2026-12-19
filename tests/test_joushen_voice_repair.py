@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import wave
 
 from joushen_voice.repair import (analyze_campaign,analyze_samples,compare_dialogue,gain_plan,_preview_wave,
@@ -105,19 +106,15 @@ class RepairUnitTests(unittest.TestCase):
         bad=copy.deepcopy(p);bad["clips"][0]["rms_dbfs"]=float("nan")
         with self.assertRaises(PolicyError):validate_public(bad)
 
-@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),"preinstalled local FFmpeg only")
-class RepairMediaIntegrationTests(unittest.TestCase):
+class RepairCampaignChecks:
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.root=Path(self.tmp.name)
         self.qa={"schema":"joushen.voice.private-qa.v1","campaign_version":"v5","mode":"zero_cost_local",
                  "model_bin_sha256":"a"*64,"threshold":.5,"reference_script":"not_supplied","human_review":"pending",
                  "auto_repair_applied":False,"clips":[]}
-        # Entirely synthetic audio-only MP4 fixture. No provider or model, no private source assets.
         first=self.root/"diras-01-v5.mp4"
-        subprocess.run([shutil.which("ffmpeg"),"-nostdin","-v","error","-f","lavfi","-i",
-                        "sine=frequency=440:sample_rate=8000:duration=1","-c:a","aac",str(first)],
-                        check=True,capture_output=True,timeout=15)
+        self.make_fixture(first)
         for i,cid in enumerate(CLIPS,1):
             path=self.root/f"diras-{i:02d}-v5.mp4"
             if i>1:shutil.copyfile(first,path)
@@ -153,5 +150,22 @@ class RepairMediaIntegrationTests(unittest.TestCase):
         with self.assertRaises(PolicyError):analyze_campaign(self.root,self.qa,observations=obs)
         obs["clips"][0]["media_sha256"]="c"*64
         with self.assertRaises(PolicyError):analyze_campaign(self.root,self.qa,reference,obs)
+
+class RepairCampaignSyntheticTests(RepairCampaignChecks,unittest.TestCase):
+    """CI-safe orchestration with deterministic decoded samples; does not test FFmpeg."""
+    def make_fixture(self,first):
+        first.write_bytes(b"synthetic fixture, decoder mocked")
+        decoder=patch("joushen_voice.repair.decode_native",side_effect=lambda _: (tone(.15),RATE,1))
+        decoder.start();self.addCleanup(decoder.stop)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),"preinstalled local FFmpeg only")
+class RepairMediaIntegrationTests(RepairCampaignChecks,unittest.TestCase):
+    """Real native decoder and output test, no downloads; explicitly skipped when unavailable."""
+    def make_fixture(self,first):
+        subprocess.run([shutil.which("ffmpeg"),"-nostdin","-v","error","-f","lavfi","-i",
+                        "sine=frequency=440:sample_rate=8000:duration=1","-c:a","aac",str(first)],
+                        check=True,capture_output=True,timeout=15)
+
 
 if __name__=="__main__":unittest.main()
