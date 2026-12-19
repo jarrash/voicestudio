@@ -49,3 +49,6 @@ Use the envelope's reference and review_packet with the existing M3.1/M3.3 nativ
 
 ## JEOS
 156/156 local Python tests, 10 new reference intake tests; 6 Node desktop policy tests. Independent reviewer identified final-text receipt scope gap; remediated with structured receipt exact ordered text digest and draft digest, exact boolean, raw receipt bytes hash. Independent re-review passed 10/10 and no outstanding code blockers; actual owner authentication and native review remain external. Hosted CI synthetic only. Admin branch protection still not enforced; no main merge/deployment; G0 remains closed.
+
+### Verified JEOS receipt
+Code commit `35142558d29155004e7a5acc818e078fedac52fd`: [GitHub Actions run 50537901999](https://github.com/jarrash/voicestudio/actions/runs/50537901999) **success**. 153 Python tests passed, 3 existing FFmpeg-native integration tests explicitly skipped on hosted CI (156/156 local passed). 6 Node tests and JS syntax passed; actual existing Chromium CDP UI acceptance passed. 10/10 M3.7 tests also independently passed. Private script-review Markdown, draft JSON and candidate JSON saved in the owner's private files; no private material in GitHub or CI. No owner approval supplied or issued; actual reference 0/5 and Saudi reviewers 0/2. Branch mandatory protection still administratively unenforced. No release authorization.
