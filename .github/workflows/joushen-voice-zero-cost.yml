@@ -18,11 +18,15 @@ jobs:
       TRANSFORMERS_OFFLINE: '1'
       HF_HUB_DISABLE_TELEMETRY: '1'
       OMNIVOICE_ANALYTICS_DISABLED: '1'
-      HF_HUB_CACHE: ${{ runner.temp }}/empty-hf-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Force an empty model cache
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/joushen-empty-hf-cache"
+          echo "HF_HUB_CACHE=$RUNNER_TEMP/joushen-empty-hf-cache" >> "$GITHUB_ENV"
       - name: Compile isolated benchmark tooling
         run: python3 -m compileall -q joushen_voice
       - name: Positive and negative policy tests (synthetic fixtures only)

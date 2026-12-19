@@ -50,7 +50,7 @@ Local dependency versions observed: faster-whisper 1.2.1, CTranslate2 4.9.4, Num
 | M0 technical baseline | Completed, licence/commercial clearance open |
 | M1 real five-file ASR and audio probing | Completed; native dialect and approved-script acceptance open |
 | M2 isolated local runner | Implemented and exercised; 20 targeted policy/unit/evidence tests passed |
-| Mandatory CI | Dedicated workflow configured for isolated branch/PR; remote run/enforcement must be verified |
+| Mandatory CI | Dedicated workflow configured for isolated branch/PR. Initial remote run #50520098987 failed before any job started; corrected workflow environment context and revalidation required. Enforcement unverified |
 | G0 merge / commercial/public release | **BLOCKED**: independent reviewer, human native evaluation, exact licences, full required engineering/security CI and branch rules still needed |
 
 Rollback: discard the isolated branch; no main or upstream product code modified. For local execution stop the process and retain/delete the private evidence under the owner's campaign retention policy. No migration.
