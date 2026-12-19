@@ -1,4 +1,4 @@
-"""M3.4 resumable, owner-private, Linux-only offline V5 ASR execution.
+"""M3.5 resumable, owner-private, Linux-only offline V5 ASR execution.
 
 No downloaded model, provider, paid fallback, synthesis, replacement or release.
 The supervisor samples resources; it is not a kernel-level resource sandbox.
@@ -448,8 +448,15 @@ def validate_summary(report):
     """Numeric-only imported diagnostic; never proof of execution or acceptance."""
     exact(report,{"schema","mode","profile","completed_count","clip_count","clips","full_timed_asr_ready",
                   "provider_calls","reference_status","native_review_status","generation_authorized","release_authorized"})
+    profile=report["profile"]
+    require(isinstance(profile,dict),"Invalid report profile")
+    # JS JSON has one number type, so an exact zero temperature round-trips as 0.
+    # Normalize only this representation in imported summaries, not queue bindings;
+    # booleans or alternative settings remain rejected by canonical comparison.
+    if type(profile.get("temperature")) is int and profile["temperature"]==0:
+        profile={**profile,"temperature":0.0}
     require(report["schema"]=="joushen.voice.execution-summary.v1" and report["mode"]=="zero_cost_local"
-            and canonical_digest(report["profile"]) in (canonical_digest(PROFILE),canonical_digest(ADAPTIVE_PROFILE))
+            and canonical_digest(profile) in (canonical_digest(PROFILE),canonical_digest(ADAPTIVE_PROFILE))
             and type(report["provider_calls"]) is int and report["provider_calls"]==0
             and report["reference_status"]=="not_supplied" and report["native_review_status"]=="pending"
             and report["generation_authorized"] is False and report["release_authorized"] is False

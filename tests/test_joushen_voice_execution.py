@@ -225,6 +225,12 @@ class ExecutionTests(unittest.TestCase):
             return status[0],json.loads(payload)
         self.assertEqual(call(v5,r)[0],"200 OK");self.assertEqual(call(other,r)[0],"400 Bad Request")
         self.assertEqual(call(v5,r,False)[0],"403 Forbidden")
+        # Browser JSON.stringify turns 0.0 into 0; permit only that exact representation.
+        adaptive=dict(r,profile=dict(ADAPTIVE_PROFILE,temperature=0))
+        self.assertEqual(call(v5,adaptive)[0],"200 OK")
+        for temperature in (False,True,1,0.1,"0",None):
+            self.assertEqual(call(v5,dict(adaptive,profile=dict(ADAPTIVE_PROFILE,temperature=temperature)))[0],"400 Bad Request")
+        self.assertEqual(call(v5,dict(adaptive,profile=dict(ADAPTIVE_PROFILE,threads=True)))[0],"400 Bad Request")
         for change in ({"provider_calls":False},{"full_timed_asr_ready":True},{"completed_count":1},{"release_authorized":True},
                        {"profile":dict(PROFILE,threads=True)},{"private_path":"/private/path"}):
             self.assertEqual(call(v5,dict(r,**change))[0],"400 Bad Request")
