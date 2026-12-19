@@ -4,12 +4,12 @@ const {randomBytes,createHmac,timingSafeEqual}=require("node:crypto");
 const path=require("node:path");
 const {validOrigin}=require("./desktop-policy.cjs");
 function backendProof(token,port,challenge){return createHmac("sha256",token).update("joushen-desktop-v1:"+port+":"+challenge).digest("hex");}
-async function launchBackend({stateDir,token,python="python3",root=path.resolve(__dirname,"../..")}){
+async function launchBackend({stateDir,token,brandLogo=process.env.JOUSHEN_STUDIO_BRAND_LOGO||"",python="python3",root=path.resolve(__dirname,"../..")}){
   if(typeof stateDir!=="string"||!path.isAbsolute(stateDir)||typeof token!=="string"||!/^[!-~]{32,256}$/.test(token))
     throw Error("Local state and random private token required");
   // Trusted operator controls local Python / checkout; inherited secret is never on argv or stdout.
   const child=spawn(python,["-m","joushen_voice.studio","--state-dir",stateDir,"--port","0"],
-    {cwd:root,env:{...process.env,JOUSHEN_STUDIO_TOKEN:token},stdio:["ignore","pipe","ignore"],shell:false,windowsHide:true});
+    {cwd:root,env:{...process.env,JOUSHEN_STUDIO_TOKEN:token,JOUSHEN_STUDIO_BRAND_LOGO:brandLogo},stdio:["ignore","pipe","ignore"],shell:false,windowsHide:true});
   try{
     const origin=await new Promise((resolve,reject)=>{
       let buffer="";

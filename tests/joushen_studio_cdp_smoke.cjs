@@ -7,8 +7,8 @@ const {setTimeout:sleep}=require("node:timers/promises");
 const root=path.resolve(__dirname,".."),tmp=fs.mkdtempSync(path.join(os.tmpdir(),"joushen-cdp-"));
 const state=path.join(tmp,"state"),downloads=path.join(tmp,"downloads"),profile=path.join(tmp,"profile");
 fs.mkdirSync(state,{mode:0o700});fs.mkdirSync(downloads);fs.mkdirSync(profile);
-const origin="http://127.0.0.1:3923",token=randomBytes(32).toString("hex"),errors=[],requests=[];
-let server,chrome,ws;
+let origin,backend;const token=randomBytes(32).toString("hex"),errors=[],requests=[];
+let chrome,ws;
 const wait=async(fn,description,limit=12000)=>{const end=Date.now()+limit;while(Date.now()<end){try{const result=await fn();if(result)return result;}catch{}await sleep(100);}throw Error("Timeout: "+description);};
 function pickChrome(){
   for(const exe of [process.env.CHROMIUM_PATH,"google-chrome","chromium","chromium-browser"].filter(Boolean)){
@@ -26,8 +26,10 @@ function tone(){
 }
 async function main(){
   const executable=pickChrome();
-  server=spawn("python3",["-m","joushen_voice.studio","--state-dir",state,"--port","3923"],{cwd:root,env:{...process.env,JOUSHEN_STUDIO_TOKEN:token},stdio:"ignore"});
-  await wait(async()=>{const r=await fetch(origin+"/api/bootstrap",{headers:{Authorization:"Bearer "+token}});return r.ok;},"server ready");
+  const logo=path.join(tmp,"synthetic.png");
+  fs.writeFileSync(logo,Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7s0AAAAASUVORK5CYII=","base64"));
+  backend=await require("../electron/joushen-studio/desktop-backend.cjs").launchBackend({stateDir:state,token,brandLogo:logo,root});
+  origin=backend.origin;
   chrome=spawn(executable,["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--disable-component-update","--disable-sync","--no-first-run","--no-default-browser-check","--no-proxy-server","--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{stdio:"ignore"});
   const port=await wait(()=>fs.existsSync(path.join(profile,"DevToolsActivePort"))&&fs.readFileSync(path.join(profile,"DevToolsActivePort"),"utf8").split("\n")[0],"Chrome DevTools ready");
   const targets=await (await fetch("http://127.0.0.1:"+port+"/json/list")).json();
@@ -38,7 +40,7 @@ async function main(){
   ws.addEventListener("message",e=>{const m=JSON.parse(e.data);
     if(m.id){const job=pending.get(m.id);if(job){pending.delete(m.id);clearTimeout(job.timeout);m.error?job.reject(Error(m.error.message)):job.resolve(m.result);}return;}
     if(m.method==="Runtime.exceptionThrown")errors.push(m.params.exceptionDetails.text);
-    if(m.method==="Network.requestWillBeSent")requests.push(m.params.request.url);
+    if(m.method==="Network.requestWillBeSent")requests.push({url:m.params.request.url,type:m.params.type,initiator:m.params.initiator?.type});
     if(m.method==="Fetch.requestPaused"){
       const u=m.params.request.url;
       const allow=u.startsWith(origin+"/")||u.startsWith("blob:"+origin+"/");
@@ -61,6 +63,7 @@ async function main(){
   await fill("#token",token);await click("#unlock-form button[type=submit]");
   await condition("!document.querySelector('#studio').hidden","unlocked");
   assert.equal(await textOf("#metric-confidence"),"81.4%");
+  await condition("!document.querySelector('#private-brand-logo').hidden && document.querySelector('#private-brand-logo').naturalWidth===1","synthetic authenticated logo");
   await fill("#script-input","دراس");await click("#preview");
   await condition("!!document.querySelector('#suggestions .suggestion')","lexicon preview");
   await click("#save");await condition("!document.querySelector('#toast').hidden","saved");
@@ -95,7 +98,9 @@ async function main(){
   await condition("document.querySelector('#project-title').textContent==='Synthetic test'","new project");
   assert.equal(await textOf("#metric-confidence"),"—");
   await click("#lock");await condition("!document.querySelector('#unlock').hidden","lock");
-  assert.deepEqual(errors,[]);assert(requests.every(u=>u.startsWith(origin+"/")||u.startsWith("blob:"+origin+"/")), "unexpected renderer request");
+  assert.deepEqual(errors,[]);
+  const unexpected=requests.filter(r=>!r.url.startsWith(origin+"/")&&!r.url.startsWith("blob:"+origin+"/"));
+  assert.deepEqual(unexpected.map(r=>({url:r.url.startsWith("data:")?r.url.slice(0,32):r.url.slice(0,180),type:r.type,initiator:r.initiator})),[],"unexpected renderer request");
   console.log("CDP browser PASS: actual rendering RTL/LTR, local playback, hash/seek, A/B and handoff export, mobile width, new project, lock.");
 }
-main().catch(err=>{console.error(err.message);process.exitCode=1;}).finally(async()=>{if(ws)ws.close();if(chrome)chrome.kill();if(server)server.kill();await sleep(500);try{fs.rmSync(tmp,{recursive:true,force:true});}catch{}});
+main().catch(err=>{console.error(err.message);process.exitCode=1;}).finally(async()=>{if(ws)ws.close();if(chrome)chrome.kill();if(backend)backend.stop();await sleep(500);try{fs.rmSync(tmp,{recursive:true,force:true});}catch{}});

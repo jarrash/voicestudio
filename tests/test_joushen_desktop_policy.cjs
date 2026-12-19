@@ -15,7 +15,7 @@ test("launcher owns ephemeral Python process and verifies its HMAC proof",async(
   const {launchBackend}=require("../electron/joushen-studio/desktop-backend.cjs");
   const state=fs.mkdtempSync(path.join(os.tmpdir(),"joushen-desktop-test-"));let backend;
   try {
-    backend=await launchBackend({stateDir:state,token:"d".repeat(64)});
+    backend=await launchBackend({stateDir:state,token:"d".repeat(64),brandLogo:""});
     assert(p.validOrigin(backend.origin));const r=await fetch(backend.origin+"/api/bootstrap",{headers:{Authorization:"Bearer "+"d".repeat(64)}});
     assert.equal(r.status,200);assert.equal((await r.json()).policy.release_authorized,false);
   }finally{if(backend){const done=new Promise(resolve=>backend.child.once("exit",resolve));backend.stop();await done;}fs.rmSync(state,{recursive:true,force:true});}
