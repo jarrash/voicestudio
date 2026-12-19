@@ -99,7 +99,12 @@ async function main(){
   assert.equal(await textOf("#metric-confidence"),"—");
   await click("#lock");await condition("!document.querySelector('#unlock').hidden","lock");
   assert.deepEqual(errors,[]);
-  const unexpected=requests.filter(r=>!r.url.startsWith(origin+"/")&&!r.url.startsWith("blob:"+origin+"/"));
+  // Chromium native media controls emit Image events for embedded SVG UI icons.
+  // They are data: objects, not network requests. Fetch interception remains
+  // unchanged: only exact local origin / blobs continue; any remote URL fails.
+  const nativeImage=r=>r.type==="Image"&&r.initiator==="other"&&r.url.startsWith("data:image/svg+xml;base64,");
+  const unexpected=requests.filter(r=>!r.url.startsWith(origin+"/")&&!r.url.startsWith("blob:"+origin+"/")&&!nativeImage(r));
+  console.log("Chromium internal non-network SVG image events:",requests.filter(nativeImage).length);
   assert.deepEqual(unexpected.map(r=>({url:r.url.startsWith("data:")?r.url.slice(0,32):r.url.slice(0,180),type:r.type,initiator:r.initiator})),[],"unexpected renderer request");
   console.log("CDP browser PASS: actual rendering RTL/LTR, local playback, hash/seek, A/B and handoff export, mobile width, new project, lock.");
 }
